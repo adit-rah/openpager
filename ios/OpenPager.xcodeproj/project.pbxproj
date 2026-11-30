@@ -1,0 +1,558 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0CB886826262097CD2B77634 /* MonitorsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 652E681034763B1EABDDB1EB /* MonitorsView.swift */; };
+		1A580369C870310A4420CF0E /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3A38FA34F2FEF18B60603F3 /* RootView.swift */; };
+		25E47BD1F4C70EE57350B000 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0295838BA5524DE576BD32F /* Models.swift */; };
+		3675412EB56EFF17A44F4EE3 /* AlertsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4E55649CB75A6A9B4C5EA75 /* AlertsView.swift */; };
+		43E985B6827ADA56F270ABDA /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 64B195FBFA78E86E6FBA3EF4 /* Assets.xcassets */; };
+		54F841D480A154C756FE44F0 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326C3746E9A9B75C6C4EE5E7 /* SettingsView.swift */; };
+		6F7AFF246AFD0C0A53D729F2 /* NotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F577E5D7160BAF95551979A /* NotificationService.swift */; };
+		7B440FF7BD28CA73E7493FB2 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA085FC62161A1B71E89DE4 /* APIClient.swift */; };
+		7D769576BB8FD0050C782024 /* AlertDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC7A713F0CD87BFA643A8CA6 /* AlertDetailView.swift */; };
+		8088299B0520F37842CDD6E6 /* MonitorEditorView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8F508BEA67750CBA7F057A6 /* MonitorEditorView.swift */; };
+		887533A0E18B5250C5324E24 /* OnboardingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A73249D55CD766A54B59349A /* OnboardingView.swift */; };
+		A72E3BA39512B445D3393F27 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D802C70C4CFD0E60A6EEEA4 /* Keychain.swift */; };
+		AABDCB8E9E42609151E1E31F /* pager.wav in Resources */ = {isa = PBXBuildFile; fileRef = 12059B66DC035CBE2847F257 /* pager.wav */; };
+		ABBBB4BAE659BD8A1877ECC6 /* OpenPagerNotificationService.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 8520E7F8EB2832A2B9C0D9E6 /* OpenPagerNotificationService.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		B7453E66F1020EAB51EDCC4C /* OpenPagerApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 399F60D1A779FDEA7DD1EE3A /* OpenPagerApp.swift */; };
+		C766F8CB1F1BAD70ED0557E9 /* PushKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA74664578A68EACB22B67AB /* PushKey.swift */; };
+		C886C818A06C346B8BFB03C5 /* PushKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA74664578A68EACB22B67AB /* PushKey.swift */; };
+		F0661D6A0BF10930EA5B1512 /* PushManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86DD0ACC4A34BCE3FD08850B /* PushManager.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		D08DB67F94B59C6B42285933 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = D8BA320402039AEA6885C937 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 940E17AC7B1C65418AB04874;
+			remoteInfo = OpenPagerNotificationService;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BEAF0E593BA642A0AC155818 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				ABBBB4BAE659BD8A1877ECC6 /* OpenPagerNotificationService.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		12059B66DC035CBE2847F257 /* pager.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = pager.wav; sourceTree = "<group>"; };
+		1F577E5D7160BAF95551979A /* NotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotificationService.swift; sourceTree = "<group>"; };
+		21A1F67E37240EB69C0F0FE7 /* OpenPager.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = OpenPager.entitlements; sourceTree = "<group>"; };
+		29C3D24E2319ECB3873307B8 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		326C3746E9A9B75C6C4EE5E7 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		399F60D1A779FDEA7DD1EE3A /* OpenPagerApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OpenPagerApp.swift; sourceTree = "<group>"; };
+		3D802C70C4CFD0E60A6EEEA4 /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
+		64B195FBFA78E86E6FBA3EF4 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		652E681034763B1EABDDB1EB /* MonitorsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorsView.swift; sourceTree = "<group>"; };
+		6AA085FC62161A1B71E89DE4 /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		7CAE00FE54492E05D63A24AE /* OpenPager.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = OpenPager.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8520E7F8EB2832A2B9C0D9E6 /* OpenPagerNotificationService.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = OpenPagerNotificationService.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		86DD0ACC4A34BCE3FD08850B /* PushManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushManager.swift; sourceTree = "<group>"; };
+		A73249D55CD766A54B59349A /* OnboardingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingView.swift; sourceTree = "<group>"; };
+		A8F508BEA67750CBA7F057A6 /* MonitorEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MonitorEditorView.swift; sourceTree = "<group>"; };
+		B6BCF6351AC24AFB99C39951 /* NotificationService.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = NotificationService.entitlements; sourceTree = "<group>"; };
+		BA74664578A68EACB22B67AB /* PushKey.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushKey.swift; sourceTree = "<group>"; };
+		BF2FB6EBB62ACF8DFE487568 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		CC7A713F0CD87BFA643A8CA6 /* AlertDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertDetailView.swift; sourceTree = "<group>"; };
+		D0295838BA5524DE576BD32F /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		D1324DAF566F2CE8AC64E47A /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
+		D3A38FA34F2FEF18B60603F3 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		D4E55649CB75A6A9B4C5EA75 /* AlertsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AlertsView.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		12902EE52431E137D40F07D7 = {
+			isa = PBXGroup;
+			children = (
+				332BA9C369F79254EBA9A238 /* Config */,
+				257C9362A154420A42DD4B69 /* NotificationService */,
+				96658E414E9132B4C13BB08C /* OpenPager */,
+				46366B535E5F26360A7C340B /* Shared */,
+				A2DD306EA8177C28962CA82F /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		257C9362A154420A42DD4B69 /* NotificationService */ = {
+			isa = PBXGroup;
+			children = (
+				29C3D24E2319ECB3873307B8 /* Info.plist */,
+				B6BCF6351AC24AFB99C39951 /* NotificationService.entitlements */,
+				1F577E5D7160BAF95551979A /* NotificationService.swift */,
+			);
+			path = NotificationService;
+			sourceTree = "<group>";
+		};
+		332BA9C369F79254EBA9A238 /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				D1324DAF566F2CE8AC64E47A /* Base.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		46366B535E5F26360A7C340B /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				BA74664578A68EACB22B67AB /* PushKey.swift */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		96658E414E9132B4C13BB08C /* OpenPager */ = {
+			isa = PBXGroup;
+			children = (
+				BF2FB6EBB62ACF8DFE487568 /* Info.plist */,
+				21A1F67E37240EB69C0F0FE7 /* OpenPager.entitlements */,
+				A2F00ED55EBD26EBD49A534E /* App */,
+				AD56B1DD324EC4F6B00462CC /* Models */,
+				BDC3E0C7D5813EEF3139682C /* Networking */,
+				DA8B4EC0C0A2F8713C1E9364 /* Resources */,
+				A70C4ED8FE0430621084F87C /* Views */,
+			);
+			path = OpenPager;
+			sourceTree = "<group>";
+		};
+		A2DD306EA8177C28962CA82F /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7CAE00FE54492E05D63A24AE /* OpenPager.app */,
+				8520E7F8EB2832A2B9C0D9E6 /* OpenPagerNotificationService.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		A2F00ED55EBD26EBD49A534E /* App */ = {
+			isa = PBXGroup;
+			children = (
+				399F60D1A779FDEA7DD1EE3A /* OpenPagerApp.swift */,
+				86DD0ACC4A34BCE3FD08850B /* PushManager.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		A70C4ED8FE0430621084F87C /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				CC7A713F0CD87BFA643A8CA6 /* AlertDetailView.swift */,
+				D4E55649CB75A6A9B4C5EA75 /* AlertsView.swift */,
+				A8F508BEA67750CBA7F057A6 /* MonitorEditorView.swift */,
+				652E681034763B1EABDDB1EB /* MonitorsView.swift */,
+				A73249D55CD766A54B59349A /* OnboardingView.swift */,
+				D3A38FA34F2FEF18B60603F3 /* RootView.swift */,
+				326C3746E9A9B75C6C4EE5E7 /* SettingsView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		AD56B1DD324EC4F6B00462CC /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				D0295838BA5524DE576BD32F /* Models.swift */,
+			);
+			path = Models;
+			sourceTree = "<group>";
+		};
+		BDC3E0C7D5813EEF3139682C /* Networking */ = {
+			isa = PBXGroup;
+			children = (
+				6AA085FC62161A1B71E89DE4 /* APIClient.swift */,
+				3D802C70C4CFD0E60A6EEEA4 /* Keychain.swift */,
+			);
+			path = Networking;
+			sourceTree = "<group>";
+		};
+		DA8B4EC0C0A2F8713C1E9364 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				64B195FBFA78E86E6FBA3EF4 /* Assets.xcassets */,
+				12059B66DC035CBE2847F257 /* pager.wav */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		756F76892F62D462228106E6 /* OpenPager */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 3315EB0745F6D5A42F1140CA /* Build configuration list for PBXNativeTarget "OpenPager" */;
+			buildPhases = (
+				A9028500CD162C38E4304C21 /* Sources */,
+				0A0D4FC5D5C3B693324653BD /* Resources */,
+				BEAF0E593BA642A0AC155818 /* Embed Foundation Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				777E7EA38AEADF9D64E6E611 /* PBXTargetDependency */,
+			);
+			name = OpenPager;
+			packageProductDependencies = (
+			);
+			productName = OpenPager;
+			productReference = 7CAE00FE54492E05D63A24AE /* OpenPager.app */;
+			productType = "com.apple.product-type.application";
+		};
+		940E17AC7B1C65418AB04874 /* OpenPagerNotificationService */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7CC8322F2DC0EC8B1C7CE7B8 /* Build configuration list for PBXNativeTarget "OpenPagerNotificationService" */;
+			buildPhases = (
+				C82C1CDA206D7B98732363B7 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = OpenPagerNotificationService;
+			packageProductDependencies = (
+			);
+			productName = OpenPagerNotificationService;
+			productReference = 8520E7F8EB2832A2B9C0D9E6 /* OpenPagerNotificationService.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		D8BA320402039AEA6885C937 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					756F76892F62D462228106E6 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					940E17AC7B1C65418AB04874 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = 9AEF24F387E50AB0409B73BC /* Build configuration list for PBXProject "OpenPager" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 12902EE52431E137D40F07D7;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = A2DD306EA8177C28962CA82F /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				756F76892F62D462228106E6 /* OpenPager */,
+				940E17AC7B1C65418AB04874 /* OpenPagerNotificationService */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0A0D4FC5D5C3B693324653BD /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				43E985B6827ADA56F270ABDA /* Assets.xcassets in Resources */,
+				AABDCB8E9E42609151E1E31F /* pager.wav in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A9028500CD162C38E4304C21 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7B440FF7BD28CA73E7493FB2 /* APIClient.swift in Sources */,
+				7D769576BB8FD0050C782024 /* AlertDetailView.swift in Sources */,
+				3675412EB56EFF17A44F4EE3 /* AlertsView.swift in Sources */,
+				A72E3BA39512B445D3393F27 /* Keychain.swift in Sources */,
+				25E47BD1F4C70EE57350B000 /* Models.swift in Sources */,
+				8088299B0520F37842CDD6E6 /* MonitorEditorView.swift in Sources */,
+				0CB886826262097CD2B77634 /* MonitorsView.swift in Sources */,
+				887533A0E18B5250C5324E24 /* OnboardingView.swift in Sources */,
+				B7453E66F1020EAB51EDCC4C /* OpenPagerApp.swift in Sources */,
+				C886C818A06C346B8BFB03C5 /* PushKey.swift in Sources */,
+				F0661D6A0BF10930EA5B1512 /* PushManager.swift in Sources */,
+				1A580369C870310A4420CF0E /* RootView.swift in Sources */,
+				54F841D480A154C756FE44F0 /* SettingsView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C82C1CDA206D7B98732363B7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6F7AFF246AFD0C0A53D729F2 /* NotificationService.swift in Sources */,
+				C766F8CB1F1BAD70ED0557E9 /* PushKey.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		777E7EA38AEADF9D64E6E611 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 940E17AC7B1C65418AB04874 /* OpenPagerNotificationService */;
+			targetProxy = D08DB67F94B59C6B42285933 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		0516B6CBE9C83085EF25A0FF /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D1324DAF566F2CE8AC64E47A /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OpenPager/OpenPager.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenPager/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OPENPAGER_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		44569428D5D49F1AFF278845 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		77A97DB2DF71275D7190ADA8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				CODE_SIGN_STYLE = Automatic;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 0.1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		C85CA2C19DCD359CFE7C300E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D1324DAF566F2CE8AC64E47A /* Base.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OPENPAGER_BUNDLE_ID).NotificationService";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D9EA41A23FBF2CD0724C6F75 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D1324DAF566F2CE8AC64E47A /* Base.xcconfig */;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = NotificationService/NotificationService.entitlements;
+				INFOPLIST_FILE = NotificationService/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OPENPAGER_BUNDLE_ID).NotificationService";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F674884634DC5B80B111CFC1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = D1324DAF566F2CE8AC64E47A /* Base.xcconfig */;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = OpenPager/OpenPager.entitlements;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				INFOPLIST_FILE = OpenPager/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(OPENPAGER_BUNDLE_ID)";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		3315EB0745F6D5A42F1140CA /* Build configuration list for PBXNativeTarget "OpenPager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				F674884634DC5B80B111CFC1 /* Debug */,
+				0516B6CBE9C83085EF25A0FF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		7CC8322F2DC0EC8B1C7CE7B8 /* Build configuration list for PBXNativeTarget "OpenPagerNotificationService" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9EA41A23FBF2CD0724C6F75 /* Debug */,
+				C85CA2C19DCD359CFE7C300E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		9AEF24F387E50AB0409B73BC /* Build configuration list for PBXProject "OpenPager" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				77A97DB2DF71275D7190ADA8 /* Debug */,
+				44569428D5D49F1AFF278845 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = D8BA320402039AEA6885C937 /* Project object */;
+}
