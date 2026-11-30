@@ -17,7 +17,10 @@ enum Keychain {
         var add = base
         add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        let status = SecItemAdd(add as CFDictionary, nil)
+        if status != errSecSuccess {
+            print("OpenPager: Keychain write for \(key) failed (OSStatus \(status))")
+        }
     }
 
     static func get(_ key: String) -> String? {

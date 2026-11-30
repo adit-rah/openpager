@@ -13,6 +13,7 @@ struct APIClient {
 
     // MARK: Core
 
+    private static let decoder = JSONDecoder()
     private struct ErrorBody: Decodable { let error: String }
     private struct Empty: Encodable {}
 
@@ -36,7 +37,7 @@ struct APIClient {
         do {
             (data, response) = try await session.data(for: req)
         } catch {
-            throw APIError(status: 0, message: "Can't reach server: \(error.localizedDescription)")
+            throw APIError(status: 0, message: "Can't reach your server")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {
@@ -44,7 +45,7 @@ struct APIClient {
             throw APIError(status: status, message: msg)
         }
         do {
-            return try JSONDecoder().decode(T.self, from: data)
+            return try Self.decoder.decode(T.self, from: data)
         } catch {
             throw APIError(status: status, message: "Unexpected response from server: \(error)")
         }

@@ -47,6 +47,13 @@ targets:
         UIApplicationSupportsIndirectInputEvents: true
         ITSAppUsesNonExemptEncryption: false
         OpenPagerKeychainGroup: $(AppIdentifierPrefix)$(OPENPAGER_BUNDLE_ID).shared
+        # openpager://connect?url=…&token=… (printed by `npm run setup`)
+        CFBundleURLTypes:
+          - CFBundleURLName: dev.openpager.connect
+            CFBundleURLSchemes: [openpager]
+        # Lets the app talk to a server on localhost / the LAN during development.
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
 
   OpenPagerNotificationService:
     type: app-extension

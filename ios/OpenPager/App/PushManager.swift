@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 import UIKit
 import UserNotifications
@@ -55,6 +56,10 @@ final class PushManager: NSObject, ObservableObject {
 
     /// Ask for permission (including Critical Alerts, which iOS only grants if the app has the entitlement) and register with APNs.
     func requestPermissionAndRegister() async {
+        #if DEBUG
+        // Simulator automation: skip the system prompt, which can't be pre-granted and stacks across reinstalls.
+        if UserDefaults.standard.bool(forKey: "OPNoPrompt") { return }
+        #endif
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .criticalAlert])
         } catch {
@@ -76,20 +81,39 @@ final class PushManager: NSObject, ObservableObject {
         registrationError = "APNs registration failed: \(error.localizedDescription)"
     }
 
-    func uploadToken() async {
+    /// Registers this device with the server. Skipped when nothing changed in the last 12 hours,
+    /// so launches don't cost a network round trip.
+    func uploadToken(force: Bool = false) async {
         guard let token = deviceToken, let creds = Credentials.load() else { return }
+        let pushKey = PushKey.base64(PushKey.loadOrCreate())
+        // Stable across launches (unlike hashValue); never stores the key itself.
+        let fingerprint = SHA256.hash(data: Data("\(creds.serverURL.absoluteString)|\(token)|\(pushKey)|\(Self.apnsEnvironment)".utf8))
+            .map { String(format: "%02x", $0) }.joined()
+        let defaults = UserDefaults.standard
+        if !force, defaults.string(forKey: "op.registration") == fingerprint,
+           let last = defaults.object(forKey: "op.registeredAt") as? Date, Date().timeIntervalSince(last) < 12 * 3600 {
+            lastRegisteredAt = last
+            return
+        }
         do {
             try await APIClient(credentials: creds).registerDevice(
                 token: token,
                 name: UIDevice.current.name,
                 environment: Self.apnsEnvironment,
-                pushKey: PushKey.base64(PushKey.loadOrCreate())
+                pushKey: pushKey
             )
             registrationError = nil
             lastRegisteredAt = Date()
+            defaults.set(fingerprint, forKey: "op.registration")
+            defaults.set(Date(), forKey: "op.registeredAt")
         } catch {
             registrationError = "Couldn't register with server: \(error.localizedDescription)"
         }
+    }
+
+    func forgetRegistration() {
+        UserDefaults.standard.removeObject(forKey: "op.registration")
+        UserDefaults.standard.removeObject(forKey: "op.registeredAt")
     }
 
     /// "sandbox" for Xcode/development builds, "production" for TestFlight/App Store/Ad Hoc.

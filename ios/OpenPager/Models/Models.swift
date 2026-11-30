@@ -8,6 +8,8 @@ typealias EpochMillis = Int64
 
 extension EpochMillis {
     var date: Date { Date(timeIntervalSince1970: TimeInterval(self) / 1000) }
+    var seconds: TimeInterval { TimeInterval(self) / 1000 }
+    static var now: EpochMillis { EpochMillis(Date().timeIntervalSince1970 * 1000) }
 }
 
 /// Arbitrary JSON (alert details, monitor config).
@@ -125,7 +127,7 @@ struct AlertLink: Codable, Hashable {
 struct PagerAlert: Codable, Identifiable, Hashable {
     let id: String
     let dedupKey: String
-    let status: AlertStatus
+    var status: AlertStatus
     let severity: Severity
     let title: String
     let body: String
@@ -135,15 +137,15 @@ struct PagerAlert: Codable, Identifiable, Hashable {
     let details: [String: JSONValue]
     let monitorId: String?
     let occurrences: Int
-    let notifyCount: Int
+    var notifyCount: Int
     let silenced: Bool
     let createdAt: EpochMillis
-    let updatedAt: EpochMillis
+    var updatedAt: EpochMillis
     let lastOccurredAt: EpochMillis
     let lastNotifiedAt: EpochMillis?
-    let acknowledgedAt: EpochMillis?
-    let resolvedAt: EpochMillis?
-    let snoozedUntil: EpochMillis?
+    var acknowledgedAt: EpochMillis?
+    var resolvedAt: EpochMillis?
+    var snoozedUntil: EpochMillis?
 
     enum CodingKeys: String, CodingKey {
         case id, status, severity, title, body, source, service, links, details, occurrences, silenced
@@ -162,6 +164,13 @@ struct PagerAlert: Codable, Identifiable, Hashable {
     var isSnoozed: Bool {
         guard let s = snoozedUntil else { return false }
         return s.date > Date()
+    }
+
+    var isOpen: Bool { status != .resolved }
+
+    /// How long the incident has been (or was) open.
+    var openDuration: TimeInterval {
+        ((resolvedAt ?? EpochMillis(Date().timeIntervalSince1970 * 1000)) - createdAt).seconds
     }
 }
 

@@ -64,6 +64,8 @@ if (process.env.OPENPAGER_CF_API_TOKEN) putSecret("CF_API_TOKEN", process.env.OP
 console.log("\n✅ OpenPager server deployed.");
 if (newToken) {
   console.log(`\n🔑 API_TOKEN — enter this in the iOS app. It is not stored anywhere else and won't be shown again:\n\n   ${newToken}\n`);
+  const server = cfg.server.custom_domain ? `https://${cfg.server.custom_domain}` : "https://<your-worker-url>";
+  console.log(`📱 Or open this link on your iPhone (AirDrop/Notes/Messages to yourself) to set up the app in one tap:\n\n   openpager://connect?url=${encodeURIComponent(server)}&token=${newToken}\n`);
 } else {
   console.log("API_TOKEN already set (use --rotate-api-token to replace it).");
 }
