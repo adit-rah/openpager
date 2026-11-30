@@ -2,6 +2,7 @@ node_modules/
 .wrangler/
 .dev.vars
 worker/wrangler.local.jsonc
+openpager.config.json
 *.p8
 .DS_Store
 

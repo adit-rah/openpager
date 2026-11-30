@@ -1,0 +1,30 @@
+name: hygiene
+
+# Keeps deployment-specific values out of this open-source repo.
+on: [push, pull_request]
+
+jobs:
+  no-personal-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: No signing team or real bundle id committed
+        run: |
+          set -e
+          if grep -rEn 'DEVELOPMENT_TEAM *= *[A-Z0-9]{10}' ios --include=*.pbxproj --include=*.xcconfig; then
+            echo "::error::A DEVELOPMENT_TEAM is committed. Set it in openpager.config.json (→ Local.xcconfig), not Xcode's Signing UI."
+            exit 1
+          fi
+          if grep -rEn 'PRODUCT_BUNDLE_IDENTIFIER *= *' ios --include=*.pbxproj | grep -v 'com.example.openpager'; then
+            echo "::error::A bundle id is hard-coded in the Xcode project. Use openpager.config.json instead."
+            exit 1
+          fi
+      - name: Generated config files are not committed
+        run: |
+          for f in openpager.config.json worker/wrangler.local.jsonc ios/Config/Local.xcconfig worker/.dev.vars; do
+            if git ls-files --error-unmatch "$f" >/dev/null 2>&1; then echo "::error::$f must not be committed"; exit 1; fi
+          done
+      - name: Config tooling works
+        run: |
+          cp openpager.config.example.json /tmp/c.json
+          OPENPAGER_CONFIG=/tmp/c.json OPENPAGER_TEAM_ID=CI00000000 OPENPAGER_BUNDLE_ID=com.ci.openpager node scripts/configure.mjs --check --only=ios

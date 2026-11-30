@@ -12,7 +12,7 @@
     {
       "binding": "DB",
       "database_name": "openpager",
-      // Replace with the id printed by `npx wrangler d1 create openpager`.
+      // Placeholder; `npm run setup` writes the real id into wrangler.local.jsonc.
       "database_id": "00000000-0000-0000-0000-000000000000",
       "migrations_dir": "migrations"
     }
@@ -21,8 +21,8 @@
   "observability": { "enabled": true },
 
   "vars": {
-    // Must match the iOS app's bundle identifier (PRODUCT_BUNDLE_IDENTIFIER in ios/project.yml).
-    "APNS_BUNDLE_ID": "com.alders.openpager",
+    // Placeholder. Real values are generated into wrangler.local.jsonc by scripts/configure.mjs.
+    "APNS_BUNDLE_ID": "com.example.openpager",
     // Optional: Cloudflare account used by cf_* monitors (can also be set per monitor).
     "CF_ACCOUNT_ID": ""
   }
