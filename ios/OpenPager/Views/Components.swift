@@ -12,7 +12,7 @@ enum Fmt {
     static let durationFormatter: DateComponentsFormatter = {
         let f = DateComponentsFormatter()
         f.allowedUnits = [.day, .hour, .minute]
-        f.unitsStyle = .abbreviated
+        f.unitsStyle = .short
         f.maximumUnitCount = 2
         return f
     }()
@@ -23,7 +23,7 @@ enum Fmt {
     }
 
     static func duration(_ seconds: TimeInterval) -> String {
-        seconds < 60 ? "<1m" : (durationFormatter.string(from: seconds) ?? "")
+        seconds < 60 ? "under a minute" : (durationFormatter.string(from: seconds) ?? "")
     }
 }
 
@@ -48,10 +48,30 @@ struct SeverityIcon: View {
     }
 }
 
+/// Icon + text with tight, consistent spacing (Label's spacing varies by context).
+struct IconText: View {
+    let text: String
+    let systemImage: String
+    var spacing: CGFloat = 4
+
+    init(_ text: String, systemImage: String, spacing: CGFloat = 4) {
+        self.text = text
+        self.systemImage = systemImage
+        self.spacing = spacing
+    }
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: spacing) {
+            Image(systemName: systemImage).imageScale(.small)
+            Text(text)
+        }
+    }
+}
+
 struct SeverityBadge: View {
     let severity: Severity
     var body: some View {
-        Label(severity.label, systemImage: severity.icon)
+        IconText(severity.label, systemImage: severity.icon)
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
@@ -66,7 +86,7 @@ struct StatusBadge: View {
 
     var body: some View {
         let color = snoozed ? Color.purple : status.color
-        Label(snoozed ? "Snoozed" : status.label, systemImage: snoozed ? "moon.zzz.fill" : status.icon)
+        IconText(snoozed ? "Snoozed" : status.label, systemImage: snoozed ? "moon.zzz.fill" : status.icon)
             .font(.caption.weight(.semibold))
             .padding(.horizontal, 8)
             .padding(.vertical, 4)

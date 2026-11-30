@@ -25,17 +25,21 @@ struct SettingsView: View {
                 SetupChecklist()
                 testSection
                 if settings != nil {
-                    Section("Paging") {
+                    Section {
                         NavigationLink {
                             PagingSettingsView(settings: bound)
                         } label: {
-                            settingsLink("Escalation & quiet hours", icon: "bell.and.waves.left.and.right", color: .red, detail: escalationSummary)
+                            settingsLink("Escalation", icon: "bell.and.waves.left.and.right", color: .red, detail: escalationSummary)
                         }
                         NavigationLink {
                             DeliverySettingsView(settings: bound)
                         } label: {
-                            settingsLink("Delivery & sound", icon: "speaker.wave.3.fill", color: .blue, detail: settings?.criticalAlertsEnabled == true ? "Critical alerts on" : nil)
+                            settingsLink("Delivery & sound", icon: "speaker.wave.3.fill", color: .blue, detail: settings?.criticalAlertsEnabled == true ? "Critical" : nil)
                         }
+                    } header: {
+                        Text("Paging")
+                    } footer: {
+                        Text("Escalation includes re-paging and quiet hours.")
                     }
                 }
                 Section("Manage") {
@@ -196,44 +200,58 @@ private struct SetupChecklist: View {
 
     var body: some View {
         Section {
-            check("Notifications allowed", ok: push.authorization == .authorized,
-                  fix: push.authorization == .denied ? "Turn on in iOS Settings" : "Tap to enable")
-            check("Breaks through Focus", ok: push.timeSensitiveSetting == .enabled, fix: "Allow Time Sensitive in iOS Settings")
-            check("Registered with server", ok: push.lastRegisteredAt != nil && push.registrationError == nil,
+            check(.notifications, ok: push.authorization == .authorized,
+                  title: push.authorization == .authorized ? "Notifications on" : "Notifications off",
+                  fix: push.authorization == .denied ? "Turn on in iOS Settings" : "Tap to turn on")
+            check(.focus, ok: push.timeSensitiveSetting == .enabled,
+                  title: push.timeSensitiveSetting == .enabled ? "Breaks through Focus" : "Focus can silence pages",
+                  fix: "Allow Time Sensitive notifications in iOS Settings")
+            check(.registration, ok: push.lastRegisteredAt != nil && push.registrationError == nil,
+                  title: push.lastRegisteredAt != nil && push.registrationError == nil ? "Registered with server" : "Not registered with server",
                   fix: push.registrationError ?? "Tap to retry")
-            check("Server can send pushes", ok: model.serverConfig?.pushConfigured ?? false,
-                  fix: model.serverConfig == nil ? "Checking…" : "Configure APNs or a relay on the server")
+            check(.server, ok: model.serverConfig?.pushConfigured ?? false,
+                  title: model.serverConfig == nil ? "Checking server…" : (model.serverConfig?.pushConfigured == true ? "Server can send pushes" : "Server can't send pushes"),
+                  fix: model.serverConfig == nil ? "" : "Configure APNs or a relay on the server")
             if push.criticalAlertSetting == .enabled {
-                check("Critical alerts", ok: true, fix: "")
+                check(.critical, ok: true, title: "Critical alerts on", fix: "")
             }
         } header: {
             Text("This iPhone")
         }
     }
 
-    private func check(_ title: String, ok: Bool, fix: String) -> some View {
+    private enum Item { case notifications, focus, registration, server, critical }
+
+    private func check(_ item: Item, ok: Bool, title: String, fix: String) -> some View {
         Button {
             guard !ok else { return }
-            if push.authorization == .notDetermined {
+            switch item {
+            case .notifications where push.authorization == .notDetermined:
                 Task { await push.requestPermissionAndRegister() }
-            } else if title == "Registered with server" {
+            case .registration:
                 Task { await push.uploadToken(force: true) }
-            } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
-                UIApplication.shared.open(url)
+            case .server:
+                break
+            default:
+                if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
             }
         } label: {
             HStack(spacing: 12) {
-                Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
                     .font(.title3)
                     .foregroundStyle(ok ? Color.green : Color.orange)
+                    .frame(width: 26)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).foregroundStyle(.primary)
-                    if !ok { Text(fix).font(.caption).foregroundStyle(.secondary) }
+                    Text(title).foregroundStyle(Color.primary)
+                    if !ok && !fix.isEmpty { Text(fix).font(.caption).foregroundStyle(Color.secondary) }
                 }
+                Spacer(minLength: 0)
+                if !ok && item != .server { Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.tertiary) }
             }
+            .contentShape(Rectangle())
         }
-        .disabled(ok)
-        .accessibilityLabel("\(title): \(ok ? "OK" : fix)")
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(title)\(ok ? "" : ". \(fix)")")
     }
 }
 
@@ -288,7 +306,7 @@ struct PagingSettingsView: View {
                 Text("During quiet hours, lower-severity alerts arrive silently and aren't re-paged.")
             }
         }
-        .navigationTitle("Escalation")
+        .navigationTitle("Escalation & quiet hours")
         .navigationBarTitleDisplayMode(.inline)
     }
 

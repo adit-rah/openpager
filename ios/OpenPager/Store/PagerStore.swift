@@ -12,7 +12,13 @@ import Observation
 @Observable
 final class PagerStore {
     enum Phase: Equatable {
-        case idle, loading, loaded
+        /// Nothing fetched yet (and nothing cached).
+        case idle
+        case loading
+        /// The data on screen came from a successful fetch (or the cache of one).
+        case loaded
+        /// The last fetch failed. Data on screen, if any, may be stale.
+        case failed
     }
 
     // MARK: State
@@ -65,7 +71,7 @@ final class PagerStore {
             if openAlerts.isEmpty { alertsPhase = .loading }
             do {
                 let r = try await api.alerts(status: "open", limit: 200)
-                openAlerts = r.alerts
+                openAlerts = Self.sorted(r.alerts)
                 alertsPhase = .loaded
                 refreshError = nil
                 lastRefreshed = Date()
@@ -74,7 +80,7 @@ final class PagerStore {
             } catch is CancellationError {
             } catch {
                 refreshError = error.localizedDescription
-                if alertsPhase == .loading { alertsPhase = .idle }
+                alertsPhase = .failed
             }
         }
         alertsTask = task
@@ -92,7 +98,7 @@ final class PagerStore {
                 monitorsPhase = .loaded
                 saveCache()
             } catch {
-                if monitorsPhase == .loading { monitorsPhase = .idle }
+                monitorsPhase = .failed
             }
         }
         monitorsTask = task
@@ -175,8 +181,9 @@ final class PagerStore {
         } else if let i = history.firstIndex(where: { $0.id == alert.id }) {
             history[i] = alert
         } else if alert.isOpen {
-            openAlerts.insert(alert, at: 0)
+            openAlerts.append(alert)
         }
+        openAlerts = Self.sorted(openAlerts)
         PushManager.shared.setBadge(triggeredCount)
     }
 
@@ -204,6 +211,13 @@ final class PagerStore {
         }
     }
 
+    /// Most severe first, then newest. A pager should always show the worst problem at the top.
+    static func sorted(_ alerts: [PagerAlert]) -> [PagerAlert] {
+        alerts.sorted { a, b in
+            a.severity != b.severity ? a.severity > b.severity : a.createdAt > b.createdAt
+        }
+    }
+
     // MARK: Monitors
 
     func replace(_ monitor: Monitor) {
@@ -225,7 +239,7 @@ final class PagerStore {
 
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
-    private static var cacheURL: URL {
+    private nonisolated static var cacheURL: URL {
         FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appendingPathComponent("openpager-cache.json")
     }
 
@@ -256,9 +270,11 @@ final class PagerStore {
         if let data = try? Data(contentsOf: Self.cacheURL),
            let cache = try? JSONDecoder().decode(Cache.self, from: data),
            cache.server == credentials.serverURL.absoluteString {
-            openAlerts = cache.openAlerts
+            openAlerts = Self.sorted(cache.openAlerts)
             monitors = cache.monitors
             lastRefreshed = cache.savedAt
+            alertsPhase = .loaded
+            monitorsPhase = .loaded
         }
     }
 }

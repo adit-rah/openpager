@@ -28,8 +28,10 @@ struct AlertDetailView: View {
                 ProgressView()
             }
         }
-        .navigationTitle(alert?.service ?? "Alert")
+        .navigationTitle("Alert")
         .navigationBarTitleDisplayMode(.inline)
+        // One floating bar is enough: hide the tab bar so the action bar sits in the thumb zone.
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             if let alert {
                 ToolbarItem(placement: .topBarTrailing) {
@@ -122,7 +124,7 @@ struct AlertDetailView: View {
                 SeverityBadge(severity: alert.severity)
                 StatusBadge(status: alert.status, snoozed: alert.isSnoozed)
                 if alert.silenced {
-                    Label("Silenced", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
+                    IconText("Silenced", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
             }
@@ -133,9 +135,9 @@ struct AlertDetailView: View {
                 Text(alert.body).font(.body).foregroundStyle(.secondary).textSelection(.enabled)
             }
             HStack(spacing: 16) {
-                Label(alert.isOpen ? "Open \(Fmt.duration(alert.openDuration))" : "Lasted \(Fmt.duration(alert.openDuration))", systemImage: "clock")
+                IconText(alert.isOpen ? "Open for \(Fmt.duration(alert.openDuration))" : "Lasted \(Fmt.duration(alert.openDuration))", systemImage: "clock")
                 if let snooze = alert.snoozedUntil, alert.isSnoozed {
-                    Label("Until \(snooze.date.formatted(date: .omitted, time: .shortened))", systemImage: "moon.zzz")
+                    IconText("Snoozed until \(snooze.date.formatted(date: .omitted, time: .shortened))", systemImage: "moon.zzz").foregroundStyle(.purple)
                 }
             }
             .font(.footnote)
@@ -153,41 +155,55 @@ struct AlertDetailView: View {
     private func actionBar(_ alert: PagerAlert) -> some View {
         HStack(spacing: 10) {
             if alert.status == .triggered {
-                Button { perform { try await store.acknowledge(alert.id) } } label: {
-                    Label("Acknowledge", systemImage: "hand.raised.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.orange)
+                primaryButton("Acknowledge", icon: "hand.raised.fill", tint: .orange) { try await store.acknowledge(alert.id) }
             } else {
-                Button { perform { try await store.resolve(alert.id) } } label: {
-                    Label("Resolve", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity)
-                }
-                .buttonStyle(.borderedProminent)
-                .tint(.green)
+                primaryButton("Resolve", icon: "checkmark.circle.fill", tint: .green) { try await store.resolve(alert.id) }
             }
             Menu {
                 ForEach([30, 60, 120, 240, 480], id: \.self) { m in
                     Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") { perform { try await store.snooze(alert.id, minutes: m) } }
                 }
             } label: {
-                Label("Snooze", systemImage: "moon.zzz.fill")
+                secondaryLabel(icon: "moon.zzz.fill")
             }
+            .tint(.purple)
             .buttonStyle(.bordered)
+            .accessibilityLabel("Snooze")
             if alert.status == .triggered {
                 Button { perform { try await store.resolve(alert.id) } } label: {
-                    Image(systemName: "checkmark")
+                    secondaryLabel(icon: "checkmark")
                 }
-                .buttonStyle(.bordered)
                 .tint(.green)
+                .buttonStyle(.bordered)
                 .accessibilityLabel("Resolve")
             }
         }
+        .fixedSize(horizontal: false, vertical: true) // equal heights
         .controlSize(.large)
         .disabled(working)
         .padding(.horizontal)
         .padding(.top, 10)
-        .padding(.bottom, 6)
+        .padding(.bottom, 8)
         .background(.bar)
+    }
+
+    private func primaryButton(_ title: String, icon: String, tint: Color, action: @escaping () async throws -> Void) -> some View {
+        Button { perform(action) } label: {
+            IconText(title, systemImage: icon, spacing: 6)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.75)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(tint)
+    }
+
+    private func secondaryLabel(icon: String) -> some View {
+        Image(systemName: icon)
+            .font(.headline)
+            .frame(width: 30)
+            .frame(maxHeight: .infinity)
     }
 
     // MARK: Data
@@ -234,7 +250,7 @@ private struct TimelineRow: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(color)
                     .frame(width: 26, height: 26)
-                    .background(color.opacity(0.15), in: Circle())
+                    .background(color.opacity(0.22), in: Circle())
                 if !isLast {
                     Rectangle().fill(Color.secondary.opacity(0.25)).frame(width: 2).frame(maxHeight: .infinity)
                 }

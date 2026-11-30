@@ -32,10 +32,10 @@ final class AppModel: ObservableObject {
     var api: APIClient? { credentials.map { APIClient(credentials: $0) } }
 
     init() {
-        #if DEBUG
-        DebugLaunch.applyCredentials()
-        #endif
         credentials = Credentials.load()
+        #if DEBUG
+        if let debug = DebugLaunch.credentials { credentials = debug }
+        #endif
         store.api = api
     }
 
@@ -102,17 +102,18 @@ final class AppModel: ObservableObject {
 #if DEBUG
 /// Launch arguments for simulator automation and screenshots, e.g.
 ///   -OPServerURL http://localhost:8787 -OPToken local-dev-token-change-me -OPTab alerts|monitors|settings
-///   -OPOpenAlert first|<alert id>   -OPHistory YES (show resolved alerts)
+///   -OPOpenAlert first|<alert id>   -OPHistory YES (show resolved alerts)   -OPNoPrompt YES (skip permission prompt)
 enum DebugLaunch {
     static var tab: String? { UserDefaults.standard.string(forKey: "OPTab") }
     static var openAlert: String? { UserDefaults.standard.string(forKey: "OPOpenAlert") }
     static var history: Bool { UserDefaults.standard.bool(forKey: "OPHistory") }
 
-    static func applyCredentials() {
+    /// In-memory only, so it also works in unsigned simulator builds that can't use the Keychain.
+    static var credentials: Credentials? {
         let d = UserDefaults.standard
         guard let server = d.string(forKey: "OPServerURL"), let token = d.string(forKey: "OPToken"),
-              let url = URL(string: server) else { return }
-        Credentials(serverURL: url, apiToken: token).save()
+              let url = URL(string: server) else { return nil }
+        return Credentials(serverURL: url, apiToken: token)
     }
 }
 #endif

@@ -67,9 +67,9 @@ struct AlertsView: View {
                 #endif
             }
             #if DEBUG
-            .onChange(of: store.openAlerts.isEmpty) { _, empty in
-                guard !empty, path.isEmpty, let target = DebugLaunch.openAlert else { return }
-                open(target == "first" ? (store.triggered.first ?? store.openAlerts.first)?.id : target)
+            .onChange(of: store.openAlerts.first?.id, initial: true) { _, first in
+                guard first != nil, path.isEmpty, let target = DebugLaunch.openAlert else { return }
+                open(target == "first" ? store.openAlerts.first?.id : target)
             }
             #endif
         }
@@ -89,17 +89,22 @@ struct AlertsView: View {
                 .listRowBackground(Color.clear)
         }
 
-        if store.alertsPhase == .loading && store.openAlerts.isEmpty {
+        if store.openAlerts.isEmpty && (store.alertsPhase == .idle || store.alertsPhase == .loading) {
             Section {
                 ForEach(0..<3, id: \.self) { _ in AlertRow(alert: .placeholder).redacted(reason: .placeholder) }
             }
+        } else if store.openAlerts.isEmpty && store.alertsPhase == .failed {
+            Section {
+                emptyState("Can't reach your server", icon: "wifi.exclamationmark", color: .orange,
+                           text: "OpenPager couldn't check for alerts. Pull to retry.")
+            }
         } else if filtered.isEmpty {
             Section {
-                emptyState(
-                    search.isEmpty ? "All quiet" : "No matches",
-                    icon: search.isEmpty ? "checkmark.seal.fill" : "magnifyingglass",
-                    text: search.isEmpty ? "Nothing needs your attention." : "No open alert matches “\(search)”."
-                )
+                if search.isEmpty {
+                    emptyState("All quiet", icon: "checkmark.seal.fill", color: .green, text: "Nothing needs your attention.")
+                } else {
+                    emptyState("No matches", icon: "magnifyingglass", color: .secondary, text: "No open alert matches “\(search)”.")
+                }
             }
         } else {
             if !triggered.isEmpty {
@@ -126,7 +131,7 @@ struct AlertsView: View {
         if store.historyPhase != .loaded && store.history.isEmpty {
             Section { ProgressView().frame(maxWidth: .infinity) }
         } else if store.history.isEmpty {
-            Section { emptyState("No history", icon: "clock", text: search.isEmpty ? "Resolved alerts show up here." : "Nothing matches “\(search)”.") }
+            Section { emptyState("No history", icon: "clock", color: .secondary, text: search.isEmpty ? "Resolved alerts show up here." : "Nothing matches “\(search)”.") }
         } else {
             ForEach(groupedByDay(store.history), id: \.title) { group in
                 Section(group.title) {
@@ -165,17 +170,14 @@ struct AlertsView: View {
             .accessibilityAction(named: "Resolve") { run { try await store.resolve(alert.id) } }
     }
 
+    /// Inline text (not an HStack) so it wraps naturally at large Dynamic Type sizes.
     private func sectionHeader(_ title: String, count: Int, color: Color) -> some View {
-        HStack(spacing: 6) {
-            Circle().fill(color).frame(width: 8, height: 8)
-            Text(title)
-            Text("\(count)").foregroundStyle(.secondary)
-        }
+        Text("\(Text(Image(systemName: "circle.fill")).foregroundStyle(color).font(.caption2)) \(title) \(Text("\(count)").foregroundStyle(.secondary))")
     }
 
-    private func emptyState(_ title: String, icon: String, text: String) -> some View {
+    private func emptyState(_ title: String, icon: String, color: Color, text: String) -> some View {
         VStack(spacing: 8) {
-            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(.green)
+            Image(systemName: icon).font(.system(size: 40)).foregroundStyle(color)
             Text(title).font(.title3.bold())
             Text(text).font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
@@ -233,7 +235,7 @@ struct AlertsView: View {
     }
 }
 
-/// "All clear" / "N need attention" summary at the top of the Alerts tab.
+/// Summary at the top of the Alerts tab. Never claims "All clear" unless a fetch actually succeeded.
 private struct StatusHeader: View {
     @Environment(PagerStore.self) private var store
 
@@ -241,31 +243,66 @@ private struct StatusHeader: View {
         let triggered = store.triggeredCount
         let acked = store.openAlerts.count - triggered
         let failing = store.failingMonitorCount
+        let unknown = store.openAlerts.isEmpty && store.alertsPhase != .loaded
+
         Card {
-            HStack(spacing: 14) {
-                Image(systemName: triggered > 0 ? "bell.badge.fill" : "checkmark.shield.fill")
-                    .font(.system(size: 30, weight: .semibold))
-                    .foregroundStyle(triggered > 0 ? Color.red : Color.green)
-                    .symbolEffect(.pulse, isActive: triggered > 0)
-                    .frame(width: 44)
+            HStack(alignment: .top, spacing: 14) {
+                icon(triggered: triggered, unknown: unknown)
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(triggered > 0 ? "\(triggered) need\(triggered == 1 ? "s" : "") attention" : "All clear")
+                    Text(title(triggered: triggered, unknown: unknown))
                         .font(.title3.bold())
-                    HStack(spacing: 6) {
-                        CountChip(count: acked, label: "acked", color: .orange)
-                        CountChip(count: failing, label: "failing", color: .red)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if acked > 0 || failing > 0 {
+                        ViewThatFits(in: .horizontal) {
+                            HStack(spacing: 6) { chips(acked: acked, failing: failing) }
+                            VStack(alignment: .leading, spacing: 6) { chips(acked: acked, failing: failing) }
+                        }
+                    }
+                    if let subtitle = subtitle {
+                        Text(subtitle.text)
+                            .font(.caption)
+                            .foregroundStyle(subtitle.warning ? Color.orange : Color.secondary)
                     }
                 }
                 Spacer(minLength: 0)
             }
-            if let refreshed = store.lastRefreshed {
-                Text("Updated \(refreshed.relative)")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 8)
-            }
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func title(triggered: Int, unknown: Bool) -> String {
+        if unknown { return store.alertsPhase == .failed ? "Status unknown" : "Checking…" }
+        if triggered > 0 { return "\(triggered) need\(triggered == 1 ? "s" : "") attention" }
+        return "All clear"
+    }
+
+    @ViewBuilder
+    private func icon(triggered: Int, unknown: Bool) -> some View {
+        Group {
+            if unknown && store.alertsPhase != .failed {
+                ProgressView()
+            } else {
+                Image(systemName: unknown ? "questionmark.circle.fill" : triggered > 0 ? "bell.badge.fill" : "checkmark.shield.fill")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(unknown ? Color.orange : triggered > 0 ? Color.red : Color.green)
+                    .symbolEffect(.pulse, isActive: triggered > 0)
+            }
+        }
+        .frame(width: 40, height: 32)
+    }
+
+    @ViewBuilder
+    private func chips(acked: Int, failing: Int) -> some View {
+        if acked > 0 { CountChip(count: acked, label: "acknowledged", color: .orange) }
+        if failing > 0 { CountChip(count: failing, label: failing == 1 ? "monitor failing" : "monitors failing", color: .red) }
+    }
+
+    private var subtitle: (text: String, warning: Bool)? {
+        guard let refreshed = store.lastRefreshed else {
+            return store.alertsPhase == .failed ? ("Couldn't reach your server", true) : nil
+        }
+        if store.alertsPhase == .failed { return ("Couldn't refresh · last updated \(refreshed.relative)", true) }
+        return ("Updated \(refreshed.relative)", false)
     }
 }
 
@@ -280,7 +317,6 @@ struct AlertRow: View {
                     Text(alert.title)
                         .font(.body.weight(.semibold))
                         .lineLimit(2)
-                        .foregroundStyle(alert.status == .resolved ? .secondary : .primary)
                     Spacer(minLength: 4)
                     if alert.occurrences > 1 {
                         Text("×\(alert.occurrences)")
@@ -296,9 +332,9 @@ struct AlertRow: View {
                 }
                 HStack(spacing: 6) {
                     if alert.isSnoozed {
-                        Label("Snoozed", systemImage: "moon.zzz.fill").foregroundStyle(.purple)
+                        IconText("Snoozed", systemImage: "moon.zzz.fill").foregroundStyle(.purple)
                     } else if alert.status == .resolved {
-                        Label(Fmt.duration(alert.openDuration), systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        IconText("Resolved in \(Fmt.duration(alert.openDuration))", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     }
                     if let service = alert.service { Text(service).lineLimit(1) }
                     if alert.silenced { Image(systemName: "speaker.slash.fill") }
@@ -307,7 +343,6 @@ struct AlertRow: View {
                 }
                 .font(.caption)
                 .foregroundStyle(.secondary)
-                .labelStyle(.titleAndIcon)
             }
         }
         .padding(.vertical, 3)

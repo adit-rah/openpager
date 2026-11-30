@@ -56,6 +56,10 @@ final class PushManager: NSObject, ObservableObject {
 
     /// Ask for permission (including Critical Alerts, which iOS only grants if the app has the entitlement) and register with APNs.
     func requestPermissionAndRegister() async {
+        #if DEBUG
+        // Simulator automation: skip the system prompt, which can't be pre-granted and stacks across reinstalls.
+        if UserDefaults.standard.bool(forKey: "OPNoPrompt") { return }
+        #endif
         do {
             _ = try await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge, .criticalAlert])
         } catch {

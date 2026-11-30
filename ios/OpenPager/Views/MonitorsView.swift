@@ -18,19 +18,21 @@ struct MonitorsView: View {
                     Section {
                         ForEach(failing) { link($0) }
                     } header: {
-                        Label("Failing", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                        header("Failing", icon: "xmark.octagon.fill", color: .red)
                     }
                 }
                 if !healthy.isEmpty {
                     Section {
                         ForEach(healthy) { link($0) }
                     } header: {
-                        Label("Healthy", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                        header("Healthy", icon: "checkmark.circle.fill", color: .green)
                     }
                 }
                 if !other.isEmpty {
-                    Section("Paused & pending") {
+                    Section {
                         ForEach(other) { link($0) }
+                    } header: {
+                        header("Paused & pending", icon: "pause.circle.fill", color: .secondary)
                     }
                 }
             }
@@ -59,6 +61,10 @@ struct MonitorsView: View {
             }
             .refreshable { await store.refreshMonitors() }
         }
+    }
+
+    private func header(_ title: String, icon: String, color: Color) -> some View {
+        Text("\(Text(Image(systemName: icon)).foregroundStyle(color)) \(title)")
     }
 
     private func link(_ m: Monitor) -> some View {

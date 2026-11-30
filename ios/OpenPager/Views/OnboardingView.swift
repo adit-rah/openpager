@@ -41,7 +41,8 @@ struct OnboardingView: View {
                         }
                         .labelStyle(.iconOnly)
                         .buttonBorderShape(.capsule)
-                        .controlSize(.small)
+                        .tint(.accentColor)
+                        .accessibilityLabel("Paste token")
                     }
                     if let error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
@@ -71,10 +72,12 @@ struct OnboardingView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .disabled(!canConnect)
+            // Keep the button visibly a button while it's waiting for input.
+            .allowsHitTesting(canConnect)
+            .opacity(canConnect ? 1 : 0.45)
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
-            .background(.bar)
+            .background(Color(.systemGroupedBackground))
         }
         .animation(.default, value: error)
     }
