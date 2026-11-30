@@ -378,7 +378,6 @@ struct IntegrationKeysView: View {
     @State private var keys: [IntegrationKey] = []
     @State private var error: String?
     @State private var showNew = false
-    @State private var created: CreatedIntegrationKey?
 
     var body: some View {
         List {
@@ -413,13 +412,7 @@ struct IntegrationKeysView: View {
         .navigationTitle("Integrations")
         .toolbar { Button { showNew = true } label: { Image(systemName: "plus") } }
         .sheet(isPresented: $showNew) {
-            NewKeyView { c in
-                created = c
-                Task { await load() }
-            }
-        }
-        .sheet(item: Binding(get: { created.map { IdentifiedKey(value: $0) } }, set: { created = $0?.value })) { item in
-            CreatedKeyView(created: item.value)
+            NewKeyView { _ in Task { await load() } }
         }
         .task { await load() }
         .refreshable { await load() }
@@ -445,11 +438,6 @@ struct IntegrationKeysView: View {
     }
 }
 
-private struct IdentifiedKey: Identifiable {
-    let value: CreatedIntegrationKey
-    var id: String { value.key.id }
-}
-
 struct NewKeyView: View {
     var onCreate: (CreatedIntegrationKey) -> Void
     @EnvironmentObject private var model: AppModel
@@ -458,8 +446,18 @@ struct NewKeyView: View {
     @State private var severity: Severity = .high
     @State private var service = ""
     @State private var error: String?
+    @State private var created: CreatedIntegrationKey?
 
     var body: some View {
+        if let created {
+            // Shown in the same sheet: the plaintext key is only returned once.
+            CreatedKeyView(created: created)
+        } else {
+            form
+        }
+    }
+
+    private var form: some View {
         NavigationStack {
             Form {
                 if let error { Section { ErrorBanner(message: error) } }
@@ -488,7 +486,7 @@ struct NewKeyView: View {
         guard let api = model.api else { return }
         do {
             let c = try await api.createIntegrationKey(name: name, defaultSeverity: severity, defaultService: service.isEmpty ? nil : service)
-            dismiss()
+            created = c
             onCreate(c)
         } catch {
             self.error = error.localizedDescription
@@ -540,7 +538,7 @@ struct DevicesView: View {
                     HStack {
                         Text(d.name).font(.headline)
                         if let token = push.deviceToken, d.tokenSuffix == String(token.suffix(8)) {
-                            Text("This iPhone").font(.caption).padding(.horizontal, 6).background(.tint.opacity(0.2), in: Capsule())
+                            Text("This iPhone").font(.caption).padding(.horizontal, 6).background(Color.accentColor.opacity(0.2), in: Capsule())
                         }
                     }
                     Text("\(d.environment) · …\(d.tokenSuffix ?? "") · seen \(d.lastSeenAt.date.relative)")

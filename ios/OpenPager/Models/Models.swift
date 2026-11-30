@@ -44,7 +44,7 @@ enum JSONValue: Codable, Hashable {
     var stringValue: String? {
         switch self {
         case .string(let s): return s
-        case .number(let n): return n.rounded() == n ? String(Int64(n)) : String(n)
+        case .number(let n): return Int64(exactly: n).map { String($0) } ?? String(n)
         case .bool(let b): return b ? "true" : "false"
         default: return nil
         }
