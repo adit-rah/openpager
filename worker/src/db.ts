@@ -50,6 +50,7 @@ export function rowToDevice(r: Row): Device {
     created_at: Number(r.created_at),
     last_seen_at: Number(r.last_seen_at),
     last_error: (r.last_error as string | null) ?? null,
+    push_key: (r.push_key as string | null) ?? null,
   };
 }
 

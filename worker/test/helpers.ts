@@ -44,7 +44,7 @@ export async function resetAll() {
   });
 }
 
-export async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}) {
+export async function call(method: string, path: string, body?: unknown, headers: Record<string, string> = {}, envOverride?: Record<string, unknown>) {
   const h: Record<string, string> = { authorization: `Bearer ${ADMIN}`, ...headers };
   if (h.authorization === "") delete h.authorization;
   const init: RequestInit = { method, headers: h };
@@ -52,7 +52,7 @@ export async function call(method: string, path: string, body?: unknown, headers
     init.body = typeof body === "string" ? body : JSON.stringify(body);
     (init.headers as Record<string, string>)["content-type"] = "application/json";
   }
-  const res = await worker.fetch(new Request(`${BASE}${path}`, init), env);
+  const res = await worker.fetch(new Request(`${BASE}${path}`, init), (envOverride ? { ...env, ...envOverride } : env) as typeof env);
   const text = await res.text();
   let data: any = null;
   try {

@@ -1,4 +1,5 @@
-import { sendApns, type ApnsResult } from "./apns";
+import { seal } from "../../shared/crypto";
+import { deliver, type DeliveryResult } from "./push";
 import { addEvent, countTriggered, getSettings, rowToDevice } from "./db";
 import type { Alert, Env, InterruptionLevel, Settings } from "./types";
 import { inDailyWindow, severityRank } from "./util";
@@ -88,7 +89,7 @@ export function buildPayload(
  * Push an alert to every enabled device. Updates notify bookkeeping and the alert timeline.
  * Returns the per-device results.
  */
-export async function notifyAlert(env: Env, alert: Alert, kind: NotifyKind, settings?: Settings): Promise<ApnsResult[]> {
+export async function notifyAlert(env: Env, alert: Alert, kind: NotifyKind, settings?: Settings): Promise<DeliveryResult[]> {
   const s = settings ?? (await getSettings(env));
   const t = Date.now();
 
@@ -117,9 +118,9 @@ export async function notifyAlert(env: Env, alert: Alert, kind: NotifyKind, sett
   const payload = buildPayload(alert, kind, delivery, s, badge);
 
   const results = await Promise.all(
-    devices.map((d) =>
-      sendApns(env, d, {
-        payload,
+    devices.map(async (d) =>
+      deliver(env, d, {
+        payload: d.push_key ? await sealPayload(payload, d.push_key, alert, kind) : payload,
         pushType: "alert",
         priority: delivery.level === "passive" || kind === "resolve" ? 5 : 10,
         collapseId: alert.id,
@@ -172,4 +173,32 @@ export async function notifyAlert(env: Env, alert: Alert, kind: NotifyKind, sett
   );
   await env.DB.batch(stmts);
   return results;
+}
+
+const GENERIC_BODY: Record<NotifyKind, (a: Alert) => string> = {
+  trigger: (a) => `New ${a.severity} alert`,
+  repeat: () => "Alert still unacknowledged",
+  unsnooze: () => "Snoozed alert is back",
+  resolve: () => "Alert resolved",
+  test: () => "Test page",
+};
+
+/**
+ * End-to-end encrypt the human-readable parts of a payload for one device.
+ * Only generic text, loudness (interruption level, sound) and the opaque alert id stay in the clear;
+ * the app's Notification Service Extension decrypts `e` and restores title/subtitle/body/thread.
+ */
+export async function sealPayload(
+  payload: Record<string, unknown>,
+  pushKey: string,
+  alert: Alert,
+  kind: NotifyKind,
+): Promise<Record<string, unknown>> {
+  const aps = { ...(payload.aps as Record<string, unknown>) };
+  const visible = aps.alert as { title: string; subtitle?: string; body: string };
+  const secret = { title: visible.title, subtitle: visible.subtitle, body: visible.body, thread_id: aps["thread-id"] };
+  aps.alert = { title: "OpenPager", body: GENERIC_BODY[kind](alert) };
+  aps["mutable-content"] = 1;
+  delete aps["thread-id"];
+  return { aps, e: await seal(pushKey, JSON.stringify(secret)), alert_id: alert.id, kind };
 }

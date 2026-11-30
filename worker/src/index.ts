@@ -7,7 +7,8 @@ import {
   triggerAlert,
   unacknowledgeAlert,
 } from "./alerts";
-import { apnsConfigured } from "./apns";
+import { isValidPushKey } from "../../shared/crypto";
+import { pushMode } from "./push";
 import { requireAdmin, requireIngest } from "./auth";
 import { getAlert, getSettings, rowToAlert, rowToDevice, rowToEvent, rowToIntegrationKey, rowToMonitor, rowToSilence, saveSettings } from "./db";
 import {
@@ -32,7 +33,7 @@ import {
 } from "./monitors";
 import { Router } from "./router";
 import { applySettingsPatch } from "./settings";
-import { ALERT_STATUSES, type Env, type Monitor, type SilenceMatcher } from "./types";
+import { ALERT_STATUSES, type Device, type Env, type Monitor, type SilenceMatcher } from "./types";
 import { HttpError, clampInt, isSeverity, json, newId, randomToken, readJson, sha256Hex, str } from "./util";
 
 const VERSION = "0.1.0";
@@ -102,8 +103,11 @@ admin.get("/v1/config", (req, env) =>
   json({
     version: VERSION,
     base_url: new URL(req.url).origin,
-    apns_configured: apnsConfigured(env),
-    apns_bundle_id: env.APNS_BUNDLE_ID ?? null,
+    push_mode: pushMode(env),
+    push_configured: pushMode(env) !== "none",
+    // Only meaningful in direct mode, where it must equal the app's bundle id.
+    apns_bundle_id: pushMode(env) === "direct" ? (env.APNS_BUNDLE_ID ?? null) : null,
+    relay_url: pushMode(env) === "relay" ? (env.RELAY_URL ?? null) : null,
     cloudflare_api_configured: Boolean(env.CF_API_TOKEN),
     cloudflare_account_id: env.CF_ACCOUNT_ID || null,
   }),
@@ -129,9 +133,14 @@ admin.get("/v1/summary", async (_req, env) => {
 
 // Devices ------------------------------------------------------------------
 
+/** Never return the APNs token or the push key. */
+function presentDevice({ token, push_key, ...d }: Device) {
+  return { ...d, token_suffix: token.slice(-8), encrypted: Boolean(push_key) };
+}
+
 admin.get("/v1/devices", async (_req, env) => {
   const { results } = await env.DB.prepare("SELECT * FROM devices ORDER BY created_at").all();
-  return json({ devices: results.map(rowToDevice).map(({ token, ...d }) => ({ ...d, token_suffix: token.slice(-8) })) });
+  return json({ devices: results.map(rowToDevice).map(presentDevice) });
 });
 
 admin.post("/v1/devices", async (req, env) => {
@@ -140,18 +149,21 @@ admin.post("/v1/devices", async (req, env) => {
   if (!token || !/^[0-9a-fA-F]{32,200}$/.test(token)) throw new HttpError(400, "token must be the hex APNs device token");
   const environment = b.environment === "sandbox" ? "sandbox" : "production";
   const name = str(b.name, 100) ?? "iPhone";
+  if (b.push_key !== undefined && b.push_key !== null && !isValidPushKey(b.push_key)) {
+    throw new HttpError(400, "push_key must be a base64-encoded 32-byte key");
+  }
+  const pushKey = (b.push_key as string | undefined) ?? null;
   const t = Date.now();
   await env.DB.prepare(
-    `INSERT INTO devices (id, token, name, environment, enabled, created_at, last_seen_at)
-     VALUES (?, ?, ?, ?, 1, ?, ?)
+    `INSERT INTO devices (id, token, name, environment, enabled, created_at, last_seen_at, push_key)
+     VALUES (?, ?, ?, ?, 1, ?, ?, ?)
      ON CONFLICT(token) DO UPDATE SET name = excluded.name, environment = excluded.environment,
-       enabled = 1, last_seen_at = excluded.last_seen_at, last_error = NULL`,
+       enabled = 1, last_seen_at = excluded.last_seen_at, last_error = NULL, push_key = excluded.push_key`,
   )
-    .bind(newId(), token.toLowerCase(), name, environment, t, t)
+    .bind(newId(), token.toLowerCase(), name, environment, t, t, pushKey)
     .run();
   const d = await env.DB.prepare("SELECT * FROM devices WHERE token = ?").bind(token.toLowerCase()).first();
-  const { token: _t, ...device } = rowToDevice(d!);
-  return json({ device });
+  return json({ device: presentDevice(rowToDevice(d!)) });
 });
 
 admin.patch("/v1/devices/:id", async (req, env, p) => {

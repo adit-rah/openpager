@@ -1,6 +1,10 @@
 export interface Env {
   DB: D1Database;
   API_TOKEN: string;
+  /** "direct" | "relay". Inferred from what's configured when unset. */
+  PUSH_MODE?: string;
+  /** Base URL of an OpenPager Relay (relay mode). */
+  RELAY_URL?: string;
   APNS_KEY_ID?: string;
   APNS_TEAM_ID?: string;
   APNS_PRIVATE_KEY?: string;
@@ -68,6 +72,8 @@ export interface Device {
   created_at: number;
   last_seen_at: number;
   last_error: string | null;
+  /** Base64 AES-256 key generated on the device; push content is sealed with it. */
+  push_key: string | null;
 }
 
 export const MONITOR_TYPES = [
