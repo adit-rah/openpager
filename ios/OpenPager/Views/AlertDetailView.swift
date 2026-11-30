@@ -155,40 +155,59 @@ struct AlertDetailView: View {
 
     // MARK: Sticky actions
 
-    /// Thumb-reach actions. Compact labelled buttons normally; full-width rows at accessibility text sizes.
+    /// Thumb-reach actions: one row normally; at accessibility text sizes the primary action gets its
+    /// own full-width row and Snooze/Resolve share a second row. Always sized to content, never taller.
     private func actionBar(_ alert: PagerAlert) -> some View {
         let stacked = dynamicTypeSize.isAccessibilitySize
-        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
-        return layout {
-            if alert.status == .triggered {
-                primaryButton("Acknowledge", icon: "hand.raised.fill", tint: .orange) { try await store.acknowledge(alert.id) }
+        return Group {
+            if stacked {
+                VStack(spacing: 8) {
+                    primary(alert)
+                    HStack(spacing: 8) { secondaries(alert, stacked: true) }
+                }
             } else {
-                primaryButton("Resolve", icon: "checkmark.circle.fill", tint: .green) { try await store.resolve(alert.id) }
-            }
-            Menu {
-                ForEach([30, 60, 120, 240, 480], id: \.self) { m in
-                    Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") { perform { try await store.snooze(alert.id, minutes: m) } }
+                HStack(spacing: 8) {
+                    primary(alert)
+                    secondaries(alert, stacked: false)
                 }
-            } label: {
-                secondaryLabel("Snooze", icon: "moon.zzz.fill", stacked: stacked)
-            }
-            .tint(.purple)
-            .buttonStyle(.bordered)
-            if alert.status == .triggered {
-                Button { perform { try await store.resolve(alert.id) } } label: {
-                    secondaryLabel("Resolve", icon: "checkmark", stacked: stacked)
-                }
-                .tint(.green)
-                .buttonStyle(.bordered)
             }
         }
-        .fixedSize(horizontal: false, vertical: !stacked) // equal heights in a row
+        .fixedSize(horizontal: false, vertical: true)
         .controlSize(.large)
         .disabled(working)
         .padding(.horizontal)
         .padding(.top, 8)
         .padding(.bottom, 4)
         .background(.bar)
+    }
+
+    @ViewBuilder
+    private func primary(_ alert: PagerAlert) -> some View {
+        if alert.status == .triggered {
+            primaryButton("Acknowledge", icon: "hand.raised.fill", tint: .orange) { try await store.acknowledge(alert.id) }
+        } else {
+            primaryButton("Resolve", icon: "checkmark.circle.fill", tint: .green) { try await store.resolve(alert.id) }
+        }
+    }
+
+    @ViewBuilder
+    private func secondaries(_ alert: PagerAlert, stacked: Bool) -> some View {
+        Menu {
+            ForEach([30, 60, 120, 240, 480], id: \.self) { m in
+                Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") { perform { try await store.snooze(alert.id, minutes: m) } }
+            }
+        } label: {
+            secondaryLabel("Snooze", icon: "moon.zzz.fill", stacked: stacked)
+        }
+        .tint(.purple)
+        .buttonStyle(.bordered)
+        if alert.status == .triggered {
+            Button { perform { try await store.resolve(alert.id) } } label: {
+                secondaryLabel("Resolve", icon: "checkmark", stacked: stacked)
+            }
+            .tint(.green)
+            .buttonStyle(.bordered)
+        }
     }
 
     private func primaryButton(_ title: String, icon: String, tint: Color, action: @escaping () async throws -> Void) -> some View {
@@ -209,6 +228,8 @@ struct AlertDetailView: View {
         if stacked {
             IconText(title, systemImage: icon, spacing: 6)
                 .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
                 .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 2) {

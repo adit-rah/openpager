@@ -16,6 +16,7 @@ struct AlertsView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
+            ScrollViewReader { proxy in
             List {
                 Section {
                     Picker("Show", selection: $mode) {
@@ -38,6 +39,14 @@ struct AlertsView: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             .contentMargins(.bottom, 24, for: .scrollContent)
+            #if DEBUG
+            .task(id: store.openAlerts.last?.id) {
+                guard UserDefaults.standard.bool(forKey: "OPScrollToBottom"), let last = store.openAlerts.last?.id else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation { proxy.scrollTo(last, anchor: .bottom) }
+            }
+            #endif
+            }
             .navigationTitle("Alerts")
             .navigationDestination(for: String.self) { AlertDetailView(alertID: $0) }
             .searchable(text: $search, prompt: mode == .open ? "Filter open alerts" : "Search history")
@@ -98,7 +107,7 @@ struct AlertsView: View {
             Section {
                 VStack(spacing: 12) {
                     emptyState("Can't reach your server", icon: "wifi.exclamationmark", color: .orange,
-                               text: "OpenPager couldn't check for alerts. Pages already sent to this phone still arrive.")
+                               text: "OpenPager couldn't check for alerts. If the problem is on this phone's side, your server can still page you.")
                     Button("Try again") { Task { await store.refresh() } }
                         .buttonStyle(.borderedProminent)
                         .padding(.bottom, 16)

@@ -16,6 +16,7 @@ struct SettingsView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 if let error {
                     Section { ErrorBanner(message: error, retry: { Task { await load() } }) }
@@ -55,9 +56,18 @@ struct SettingsView: View {
                 } footer: {
                     Text("OpenPager \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
                         .frame(maxWidth: .infinity)
+                        .id("settings-bottom")
                 }
             }
             .contentMargins(.bottom, 24, for: .scrollContent)
+            #if DEBUG
+            .task(id: settings == nil) {
+                guard UserDefaults.standard.bool(forKey: "OPScrollToBottom"), settings != nil else { return }
+                try? await Task.sleep(for: .milliseconds(500))
+                withAnimation { proxy.scrollTo("settings-bottom", anchor: .bottom) }
+            }
+            #endif
+            }
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { saveIndicator }
