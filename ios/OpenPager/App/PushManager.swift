@@ -121,9 +121,11 @@ final class PushManager: NSObject, ObservableObject {
 
     /// Remove the lock-screen notification(s) for an alert once it's been handled in the app.
     func clearDelivered(alertID: String) {
-        let center = UNUserNotificationCenter.current()
-        center.getDeliveredNotifications { notes in
-            let ids = notes.filter { ($0.request.content.userInfo["alert_id"] as? String) == alertID }.map(\.request.identifier)
+        Task {
+            let center = UNUserNotificationCenter.current()
+            let ids = await center.deliveredNotifications()
+                .filter { ($0.request.content.userInfo["alert_id"] as? String) == alertID }
+                .map(\.request.identifier)
             center.removeDeliveredNotifications(withIdentifiers: ids)
         }
     }
