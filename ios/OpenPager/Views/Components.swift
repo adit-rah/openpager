@@ -23,7 +23,7 @@ enum Fmt {
     }
 
     static func duration(_ seconds: TimeInterval) -> String {
-        seconds < 60 ? "under a minute" : (durationFormatter.string(from: seconds) ?? "")
+        seconds < 60 ? "<1 min" : (durationFormatter.string(from: seconds) ?? "")
     }
 }
 
@@ -73,6 +73,8 @@ struct SeverityBadge: View {
     var body: some View {
         IconText(severity.label, systemImage: severity.icon)
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(severity.color.opacity(0.15), in: Capsule())
@@ -88,6 +90,8 @@ struct StatusBadge: View {
         let color = snoozed ? Color.purple : status.color
         IconText(snoozed ? "Snoozed" : status.label, systemImage: snoozed ? "moon.zzz.fill" : status.icon)
             .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .fixedSize()
             .padding(.horizontal, 8)
             .padding(.vertical, 4)
             .background(color.opacity(0.15), in: Capsule())
@@ -147,6 +151,8 @@ struct CountChip: View {
             Text("\(count)").font(.subheadline.weight(.bold).monospacedDigit())
             Text(label).font(.subheadline)
         }
+        .lineLimit(1)
+        .minimumScaleFactor(0.7)
         .foregroundStyle(count > 0 ? color : Color.secondary)
         .padding(.horizontal, 10)
         .padding(.vertical, 6)

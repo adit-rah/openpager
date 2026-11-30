@@ -14,6 +14,7 @@ struct AlertDetailView: View {
     @State private var showNote = false
     @State private var note = ""
     @State private var showDetails = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     /// Prefer the store's copy (updated optimistically), fall back to what we fetched.
     private var alert: PagerAlert? { store.alert(id: alertID) ?? fetched }
@@ -120,13 +121,15 @@ struct AlertDetailView: View {
 
     private func header(_ alert: PagerAlert) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 8) {
+            let badgeLayout = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 8))
+                : AnyLayout(HStackLayout(spacing: 8))
+            badgeLayout {
                 SeverityBadge(severity: alert.severity)
                 StatusBadge(status: alert.status, snoozed: alert.isSnoozed)
                 if alert.silenced {
                     IconText("Silenced", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
                 }
-                Spacer(minLength: 0)
             }
             Text(alert.title)
                 .font(.title2.bold())
@@ -152,8 +155,11 @@ struct AlertDetailView: View {
 
     // MARK: Sticky actions
 
+    /// Thumb-reach actions. Compact labelled buttons normally; full-width rows at accessibility text sizes.
     private func actionBar(_ alert: PagerAlert) -> some View {
-        HStack(spacing: 10) {
+        let stacked = dynamicTypeSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 8)) : AnyLayout(HStackLayout(spacing: 8))
+        return layout {
             if alert.status == .triggered {
                 primaryButton("Acknowledge", icon: "hand.raised.fill", tint: .orange) { try await store.acknowledge(alert.id) }
             } else {
@@ -164,26 +170,24 @@ struct AlertDetailView: View {
                     Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") { perform { try await store.snooze(alert.id, minutes: m) } }
                 }
             } label: {
-                secondaryLabel(icon: "moon.zzz.fill")
+                secondaryLabel("Snooze", icon: "moon.zzz.fill", stacked: stacked)
             }
             .tint(.purple)
             .buttonStyle(.bordered)
-            .accessibilityLabel("Snooze")
             if alert.status == .triggered {
                 Button { perform { try await store.resolve(alert.id) } } label: {
-                    secondaryLabel(icon: "checkmark")
+                    secondaryLabel("Resolve", icon: "checkmark", stacked: stacked)
                 }
                 .tint(.green)
                 .buttonStyle(.bordered)
-                .accessibilityLabel("Resolve")
             }
         }
-        .fixedSize(horizontal: false, vertical: true) // equal heights
+        .fixedSize(horizontal: false, vertical: !stacked) // equal heights in a row
         .controlSize(.large)
         .disabled(working)
         .padding(.horizontal)
-        .padding(.top, 10)
-        .padding(.bottom, 8)
+        .padding(.top, 8)
+        .padding(.bottom, 4)
         .background(.bar)
     }
 
@@ -192,18 +196,28 @@ struct AlertDetailView: View {
             IconText(title, systemImage: icon, spacing: 6)
                 .font(.headline)
                 .lineLimit(1)
-                .minimumScaleFactor(0.75)
+                .minimumScaleFactor(0.7)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(.borderedProminent)
         .tint(tint)
     }
 
-    private func secondaryLabel(icon: String) -> some View {
-        Image(systemName: icon)
-            .font(.headline)
-            .frame(width: 30)
+    /// Icon over a short caption (like a toolbar button), or a full-width row when stacked.
+    @ViewBuilder
+    private func secondaryLabel(_ title: String, icon: String, stacked: Bool) -> some View {
+        if stacked {
+            IconText(title, systemImage: icon, spacing: 6)
+                .font(.headline)
+                .frame(maxWidth: .infinity)
+        } else {
+            VStack(spacing: 2) {
+                Image(systemName: icon).font(.body.weight(.semibold))
+                Text(title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(width: 58)
             .frame(maxHeight: .infinity)
+        }
     }
 
     // MARK: Data

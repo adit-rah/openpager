@@ -37,7 +37,7 @@ struct APIClient {
         do {
             (data, response) = try await session.data(for: req)
         } catch {
-            throw APIError(status: 0, message: "Can't reach server: \(error.localizedDescription)")
+            throw APIError(status: 0, message: "Can't reach your server")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(status) else {

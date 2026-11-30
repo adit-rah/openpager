@@ -57,6 +57,7 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity)
                 }
             }
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) { saveIndicator }

@@ -37,6 +37,7 @@ struct MonitorsView: View {
                 }
             }
             .listStyle(.insetGrouped)
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .overlay {
                 if store.monitorsPhase == .loaded && store.monitors.isEmpty {
                     ContentUnavailableView {

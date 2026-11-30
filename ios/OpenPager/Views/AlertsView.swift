@@ -25,7 +25,7 @@ struct AlertsView: View {
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 4, trailing: 0))
                 }
-                if let message = actionError ?? store.refreshError {
+                if let message = actionError ?? (store.openAlerts.isEmpty && mode == .open ? nil : store.refreshError) {
                     ErrorBanner(message: message, retry: { actionError = nil; Task { await store.refresh() } })
                         .listRowBackground(Color.clear)
                         .listRowInsets(EdgeInsets())
@@ -37,6 +37,7 @@ struct AlertsView: View {
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
+            .contentMargins(.bottom, 24, for: .scrollContent)
             .navigationTitle("Alerts")
             .navigationDestination(for: String.self) { AlertDetailView(alertID: $0) }
             .searchable(text: $search, prompt: mode == .open ? "Filter open alerts" : "Search history")
@@ -95,8 +96,14 @@ struct AlertsView: View {
             }
         } else if store.openAlerts.isEmpty && store.alertsPhase == .failed {
             Section {
-                emptyState("Can't reach your server", icon: "wifi.exclamationmark", color: .orange,
-                           text: "OpenPager couldn't check for alerts. Pull to retry.")
+                VStack(spacing: 12) {
+                    emptyState("Can't reach your server", icon: "wifi.exclamationmark", color: .orange,
+                               text: "OpenPager couldn't check for alerts. Pages already sent to this phone still arrive.")
+                    Button("Try again") { Task { await store.refresh() } }
+                        .buttonStyle(.borderedProminent)
+                        .padding(.bottom, 16)
+                }
+                .frame(maxWidth: .infinity)
             }
         } else if filtered.isEmpty {
             Section {
@@ -238,6 +245,7 @@ struct AlertsView: View {
 /// Summary at the top of the Alerts tab. Never claims "All clear" unless a fetch actually succeeded.
 private struct StatusHeader: View {
     @Environment(PagerStore.self) private var store
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
         let triggered = store.triggeredCount
@@ -293,8 +301,9 @@ private struct StatusHeader: View {
 
     @ViewBuilder
     private func chips(acked: Int, failing: Int) -> some View {
-        if acked > 0 { CountChip(count: acked, label: "acknowledged", color: .orange) }
-        if failing > 0 { CountChip(count: failing, label: failing == 1 ? "monitor failing" : "monitors failing", color: .red) }
+        let compact = dynamicTypeSize.isAccessibilitySize
+        if acked > 0 { CountChip(count: acked, label: compact ? "acked" : "acknowledged", color: .orange) }
+        if failing > 0 { CountChip(count: failing, label: compact ? "failing" : (failing == 1 ? "monitor failing" : "monitors failing"), color: .red) }
     }
 
     private var subtitle: (text: String, warning: Bool)? {
@@ -336,7 +345,7 @@ struct AlertRow: View {
                     } else if alert.status == .resolved {
                         IconText("Resolved in \(Fmt.duration(alert.openDuration))", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                     }
-                    if let service = alert.service { Text(service).lineLimit(1) }
+                    if let service = alert.service { Text(service).lineLimit(1).layoutPriority(-1) }
                     if alert.silenced { Image(systemName: "speaker.slash.fill") }
                     Spacer(minLength: 0)
                     Text(alert.createdAt.date.relative).monospacedDigit()
