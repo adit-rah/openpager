@@ -70,3 +70,21 @@ targets:
         NSExtension:
           NSExtensionPointIdentifier: com.apple.usernotifications.service
           NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService
+
+# Shared scheme (committed in xcshareddata) – Xcode Cloud can only build shared schemes.
+schemes:
+  OpenPager:
+    build:
+      targets:
+        OpenPager: all
+        OpenPagerNotificationService: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release

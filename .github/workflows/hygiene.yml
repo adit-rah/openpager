@@ -34,5 +34,7 @@ jobs:
           cp openpager.config.example.json /tmp/c.json
           OPENPAGER_CONFIG=/tmp/c.json OPENPAGER_TEAM_ID=CI00000000 OPENPAGER_BUNDLE_ID=com.ci.openpager node scripts/configure.mjs --check --only=ios
           OPENPAGER_CONFIG=/tmp/c.json OPENPAGER_RELAY_URL=https://relay.ci.test node scripts/configure.mjs --check --only=worker
-          # The example config must not validate as-is (placeholders are rejected).
-          ! OPENPAGER_CONFIG=/tmp/c.json node scripts/configure.mjs --check --only=worker
+          # Relay mode works out of the box with the official relay.
+          OPENPAGER_CONFIG=/tmp/c.json node scripts/configure.mjs --check --only=worker
+          # Direct mode must not validate with the example's placeholder Apple values.
+          ! OPENPAGER_CONFIG=/tmp/c.json OPENPAGER_PUSH_MODE=direct node scripts/configure.mjs --check --only=worker

@@ -21,10 +21,14 @@ export const CONFIG_PATH = process.env.OPENPAGER_CONFIG
   ? resolve(process.env.OPENPAGER_CONFIG)
   : join(ROOT, "openpager.config.json");
 
+/** Relay for the official OpenPager iOS app. Forks that publish their own build run their own relay. */
+export const OFFICIAL_RELAY_URL = "https://openpager-relay.alders.dev";
+
 /** [config path, env var, default, description] */
 export const FIELDS = [
   ["server.push_mode", "OPENPAGER_PUSH_MODE", "relay", '"relay" (use a published app via its relay) or "direct" (your own APNs key)'],
-  ["server.relay_url", "OPENPAGER_RELAY_URL", "", "Relay base URL of the app you installed (relay mode)"],
+  ["server.relay_url", "OPENPAGER_RELAY_URL", OFFICIAL_RELAY_URL, "Relay of the app build you installed (defaults to the official app's)"],
+  ["server.custom_domain", "OPENPAGER_DOMAIN", "", "Custom domain for the server, e.g. pager.example.com (optional)"],
   ["server.worker_name", "OPENPAGER_WORKER_NAME", "openpager", "Worker name"],
   ["server.d1_database_name", "OPENPAGER_D1_NAME", "openpager", "D1 database name"],
   ["server.d1_database_id", "OPENPAGER_D1_ID", "", "D1 database id (setup fills this in)"],
@@ -36,6 +40,7 @@ export const FIELDS = [
   ["relay.worker_name", "OPENPAGER_RELAY_WORKER_NAME", "openpager-relay", "Relay Worker name"],
   ["relay.d1_database_name", "OPENPAGER_RELAY_D1_NAME", "openpager-relay", "Relay D1 database name"],
   ["relay.d1_database_id", "OPENPAGER_RELAY_D1_ID", "", "Relay D1 database id (setup fills this in)"],
+  ["relay.custom_domain", "OPENPAGER_RELAY_DOMAIN", "", "Custom domain for the relay (optional)"],
 ];
 
 const APNS_FIELDS = ["apple.team_id", "apple.bundle_id", "apple.apns_key_id", "apple.apns_key_path"];
@@ -58,7 +63,6 @@ const PLACEHOLDERS = {
   "apple.team_id": ["ABCDE12345"],
   "apple.bundle_id": ["com.example.openpager", "com.yourname.openpager"],
   "apple.apns_key_id": ["XXXXXXXXXX"],
-  "server.relay_url": ["https://openpager-relay.example.workers.dev"],
 };
 
 export function getPath(obj, path) {
@@ -125,6 +129,15 @@ export function writeXcconfig(cfg) {
   return out;
 }
 
+/** Serve the Worker on a custom domain (Cloudflare creates the DNS record and certificate). */
+function setCustomDomain(text, domain, file) {
+  if (!domain) return text;
+  const host = domain.replace(/^https?:\/\//, "").replace(/\/.*$/, "");
+  const re = /("main"\s*:\s*"[^"]*",)/;
+  if (!re.test(text)) throw new Error(`"main" not found in ${file}`);
+  return text.replace(re, `$1\n  "routes": [{ "pattern": ${JSON.stringify(host)}, "custom_domain": true }],`);
+}
+
 function setJsonc(text, key, value, file) {
   const re = new RegExp(`("${key}"\\s*:\\s*)"[^"]*"`);
   if (!re.test(text)) throw new Error(`"${key}" not found in ${file}`);
@@ -141,6 +154,7 @@ export function writeWranglerLocal(cfg, target) {
     text = setJsonc(text, "database_name", cfg.relay.d1_database_name, src);
     if (cfg.relay.d1_database_id) text = setJsonc(text, "database_id", cfg.relay.d1_database_id, src);
     text = setJsonc(text, "APNS_BUNDLE_ID", cfg.apple.bundle_id, src);
+    text = setCustomDomain(text, cfg.relay.custom_domain, src);
   } else {
     text = setJsonc(text, "name", cfg.server.worker_name, src);
     text = setJsonc(text, "database_name", cfg.server.d1_database_name, src);
@@ -149,6 +163,7 @@ export function writeWranglerLocal(cfg, target) {
     text = setJsonc(text, "RELAY_URL", cfg.server.push_mode === "relay" ? cfg.server.relay_url : "", src);
     text = setJsonc(text, "APNS_BUNDLE_ID", cfg.server.push_mode === "direct" ? cfg.apple.bundle_id : "", src);
     text = setJsonc(text, "CF_ACCOUNT_ID", cfg.server.cloudflare_account_id, src);
+    text = setCustomDomain(text, cfg.server.custom_domain, src);
   }
   const out = join(ROOT, dir, "wrangler.local.jsonc");
   writeFileSync(out, text);

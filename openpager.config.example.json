@@ -1,7 +1,8 @@
 {
   "server": {
     "push_mode": "relay",
-    "relay_url": "https://openpager-relay.example.workers.dev",
+    "relay_url": "https://openpager-relay.alders.dev",
+    "custom_domain": "",
     "worker_name": "openpager",
     "d1_database_name": "openpager",
     "d1_database_id": "",
@@ -16,6 +17,7 @@
   "relay": {
     "worker_name": "openpager-relay",
     "d1_database_name": "openpager-relay",
-    "d1_database_id": ""
+    "d1_database_id": "",
+    "custom_domain": ""
   }
 }

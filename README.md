@@ -27,7 +27,7 @@ A self-hostable pager service. You deploy it on your own Cloudflare account, poi
 
 | You… | Push mode | You deploy | You need |
 |---|---|---|---|
-| **Use the published OpenPager app** (App Store / TestFlight) | `relay` | the server | A Cloudflare account. No Apple account. |
+| **Use the published OpenPager app** (App Store / TestFlight) | `relay` (default; nothing to configure) | the server | A Cloudflare account. No Apple account. |
 | **Build the app yourself** from this repo (a fork, or a private build) | `direct` | the server + your app build | Cloudflare plus an Apple Developer account |
 | **Publish an app build for others** (like the official app) | n/a | a relay + your app build (and a server if you use it yourself) | Cloudflare plus an Apple Developer account |
 
@@ -65,7 +65,8 @@ cp openpager.config.example.json openpager.config.json
 | Field | Env var | Needed for |
 |---|---|---|
 | `server.push_mode` | `OPENPAGER_PUSH_MODE` | Server. `relay` (default) or `direct`. |
-| `server.relay_url` | `OPENPAGER_RELAY_URL` | Server, relay mode. The relay URL published with the app you installed. |
+| `server.relay_url` | `OPENPAGER_RELAY_URL` | Server, relay mode. Defaults to the official app's relay, `https://openpager-relay.alders.dev`. |
+| `server.custom_domain`, `relay.custom_domain` | `OPENPAGER_DOMAIN`, `OPENPAGER_RELAY_DOMAIN` | Optional, e.g. `pager.example.com`. The zone must be on your Cloudflare account; Cloudflare creates the DNS record and certificate. |
 | `server.worker_name`, `server.d1_database_name` | `OPENPAGER_WORKER_NAME`, `OPENPAGER_D1_NAME` | Optional. Default `openpager`. |
 | `server.d1_database_id` | `OPENPAGER_D1_ID` | Leave empty; setup fills it in. |
 | `server.cloudflare_account_id` | `OPENPAGER_CF_ACCOUNT_ID` | Optional. Only needed for metric monitors. |

@@ -7,7 +7,7 @@ This repo is a template. Deploy it for a user by filling one config file and run
 
 | The user… | `server.push_mode` | Deploy | Ask them for |
 |---|---|---|---|
-| Installs the published OpenPager app | `relay` | `worker/` | Cloudflare access, plus the relay URL published with that app |
+| Installs the published OpenPager app | `relay` (default; `server.relay_url` defaults to the official relay) | `worker/` | Cloudflare access only |
 | Builds the iOS app themselves | `direct` | `worker/`, then the app on a Mac | Cloudflare access, Apple Team ID, bundle ID, APNs Key ID and `.p8` file |
 | Publishes an app build for others | n/a | `relay/` (plus `worker/` if they use it themselves) | Same as direct mode |
 
