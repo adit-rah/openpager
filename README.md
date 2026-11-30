@@ -96,23 +96,33 @@ npx wrangler secret put APNS_PRIVATE_KEY -c wrangler.local.jsonc < AuthKey_XXXXX
 
 ### 3. iOS app
 
+The bundle ID (`com.alders.openpager`) and team are committed in `ios/Config/Base.xcconfig`, so Xcode Cloud builds with them. Forks can override both in a gitignored `Config/Local.xcconfig` (copy `Local.xcconfig.example`).
+
 ```bash
 cd ios
-cp Config/Local.xcconfig.example Config/Local.xcconfig
-```
-
-Set `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in `Config/Local.xcconfig`. Then generate and open the project:
-
-```bash
+brew install xcodegen
 xcodegen
 open OpenPager.xcodeproj
 ```
+
+Commit the generated `OpenPager.xcodeproj` (Xcode Cloud needs it in the repo). Re-run `xcodegen` after adding or removing files. `ci_scripts/ci_post_clone.sh` also regenerates it on every Xcode Cloud build, so it can't drift.
 
 Run it on your iPhone (push doesn't work in the Simulator). Enter your Worker URL and the `API_TOKEN`, then allow notifications. Use **Settings → Send test page** to check it all works.
 
 - **Builds installed from Xcode** register as the APNs *sandbox* environment. **TestFlight and App Store builds** register as *production*. The app detects which one it is and tells the server.
 - **Make pages break through Focus:** iOS Settings → Focus → (each mode) → Apps → add OpenPager, or turn on *Time Sensitive Notifications*.
-- **For a long-lived install**, distribute through TestFlight to yourself. Free-provisioned debug builds expire after 7 days; paid-account debug builds last a year.
+
+#### Xcode Cloud → TestFlight
+
+1. Create the app in **App Store Connect** with bundle ID `com.alders.openpager`.
+2. In Xcode: **Integrate → Create Workflow…**. Pick the *OpenPager* product, grant Xcode Cloud access to the GitHub repo, and link the App Store Connect app.
+3. Edit the workflow:
+   - **Start condition:** branch changes on `main`, limited to files in `ios/`.
+   - **Action:** Archive (iOS), with deployment preparation set to *TestFlight (Internal Testing Only)*.
+   - **Post-action:** TestFlight Internal Testing, with your internal group.
+4. Start a build. Xcode Cloud manages signing and build numbers.
+
+TestFlight builds expire after 90 days, so push to `ios/` (or start a manual build) at least that often.
 
 ### 4. Send Cloudflare alerts to it
 

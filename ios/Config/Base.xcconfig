@@ -1,7 +1,10 @@
-// Shared build settings. Personal values (team, bundle id) live in Local.xcconfig, which is gitignored.
-// Copy Local.xcconfig.example to Local.xcconfig and fill it in.
+// Shared build settings. These committed values are what Xcode Cloud builds with.
+// Forks: override them in Local.xcconfig (gitignored) — copy Local.xcconfig.example.
 
-PRODUCT_BUNDLE_IDENTIFIER = com.example.openpager
+PRODUCT_BUNDLE_IDENTIFIER = com.alders.openpager
+
+// Your 10-character Apple Developer Team ID (developer.apple.com → Membership details).
+// Xcode Cloud needs this committed. It isn't secret — it's embedded in every app you sign.
 DEVELOPMENT_TEAM =
 
 #include? "Local.xcconfig"

@@ -22,7 +22,7 @@
 
   "vars": {
     // Must match the iOS app's bundle identifier (PRODUCT_BUNDLE_IDENTIFIER in ios/project.yml).
-    "APNS_BUNDLE_ID": "com.example.openpager",
+    "APNS_BUNDLE_ID": "com.alders.openpager",
     // Optional: Cloudflare account used by cf_* monitors (can also be set per monitor).
     "CF_ACCOUNT_ID": ""
   }

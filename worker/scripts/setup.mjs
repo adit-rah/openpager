@@ -66,7 +66,7 @@ if (!currentDb || /^0{8}-/.test(currentDb)) {
 
 // 3. Bundle id + Cloudflare account
 const currentBundle = /"APNS_BUNDLE_ID"\s*:\s*"([^"]*)"/.exec(config)?.[1];
-const bundle = await ask("iOS bundle identifier (must match ios/Config/Local.xcconfig)", currentBundle !== "com.example.openpager" ? currentBundle : "");
+const bundle = await ask("iOS bundle identifier (must match ios/Config/Local.xcconfig)", currentBundle ?? "");
 config = setJsonc(config, "APNS_BUNDLE_ID", bundle);
 const currentAccount = /"CF_ACCOUNT_ID"\s*:\s*"([^"]*)"/.exec(config)?.[1] ?? "";
 const account = await ask("Cloudflare account ID for metric monitors (optional, Enter to skip)", currentAccount);

@@ -6,7 +6,6 @@ worker/wrangler.local.jsonc
 .DS_Store
 
 # Xcode
-ios/OpenPager.xcodeproj/
 ios/Config/Local.xcconfig
 xcuserdata/
 DerivedData/
