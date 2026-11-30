@@ -1,4 +1,5 @@
 # Generate the Xcode project with XcodeGen:  brew install xcodegen && xcodegen
+# Deployment-specific values (team, bundle id) come from Config/Local.xcconfig — see Config/Base.xcconfig.
 name: OpenPager
 options:
   deploymentTarget:
@@ -9,26 +10,63 @@ settings:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: NO
+
 targets:
   OpenPager:
     type: application
     platform: iOS
     sources:
       - path: OpenPager
+      - path: Shared
     configFiles:
       Debug: Config/Base.xcconfig
       Release: Config/Base.xcconfig
     settings:
       base:
-        CODE_SIGN_STYLE: Automatic
+        PRODUCT_BUNDLE_IDENTIFIER: $(OPENPAGER_BUNDLE_ID)
         CODE_SIGN_ENTITLEMENTS: OpenPager/OpenPager.entitlements
-        TARGETED_DEVICE_FAMILY: "1"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
-        INFOPLIST_KEY_CFBundleDisplayName: OpenPager
-        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.developer-tools
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
-        INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
-        INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents: YES
-        INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
-        GENERATE_INFOPLIST_FILE: YES
+    dependencies:
+      - target: OpenPagerNotificationService
+        embed: true
+    info:
+      path: OpenPager/Info.plist
+      properties:
+        CFBundleDisplayName: OpenPager
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.developer-tools
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UIApplicationSupportsIndirectInputEvents: true
+        ITSAppUsesNonExemptEncryption: false
+        OpenPagerKeychainGroup: $(AppIdentifierPrefix)$(OPENPAGER_BUNDLE_ID).shared
+
+  OpenPagerNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: NotificationService
+      - path: Shared
+    configFiles:
+      Debug: Config/Base.xcconfig
+      Release: Config/Base.xcconfig
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: $(OPENPAGER_BUNDLE_ID).NotificationService
+        CODE_SIGN_ENTITLEMENTS: NotificationService/NotificationService.entitlements
+        SKIP_INSTALL: YES
+    info:
+      path: NotificationService/Info.plist
+      properties:
+        CFBundleDisplayName: OpenPager Notification Service
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        OpenPagerKeychainGroup: $(AppIdentifierPrefix)$(OPENPAGER_BUNDLE_ID).shared
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.usernotifications.service
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).NotificationService

@@ -3,7 +3,8 @@
 // `node scripts/configure.mjs` from openpager.config.json, or by ci_scripts/ci_post_clone.sh
 // from Xcode Cloud environment variables.
 
-PRODUCT_BUNDLE_IDENTIFIER = com.example.openpager
+// The app's bundle id; the notification extension is $(OPENPAGER_BUNDLE_ID).NotificationService.
+OPENPAGER_BUNDLE_ID = com.example.openpager
 DEVELOPMENT_TEAM =
 
 #include? "Local.xcconfig"

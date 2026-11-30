@@ -2,9 +2,9 @@ name: worker
 
 on:
   push:
-    paths: ["worker/**", ".github/workflows/worker.yml"]
+    paths: ["worker/**", "shared/**", ".github/workflows/worker.yml"]
   pull_request:
-    paths: ["worker/**", ".github/workflows/worker.yml"]
+    paths: ["worker/**", "shared/**", ".github/workflows/worker.yml"]
 
 jobs:
   test:

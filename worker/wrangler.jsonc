@@ -20,17 +20,20 @@
 
   "observability": { "enabled": true },
 
+  // Placeholders. Real values are generated into wrangler.local.jsonc by scripts/configure.mjs.
   "vars": {
-    // Placeholder. Real values are generated into wrangler.local.jsonc by scripts/configure.mjs.
-    "APNS_BUNDLE_ID": "com.example.openpager",
+    // "relay": push through the relay of the app build you installed (e.g. the App Store app).
+    // "direct": you built the app yourself and hold its APNs key (APNS_* secrets).
+    "PUSH_MODE": "relay",
+    "RELAY_URL": "",
+    // Direct mode only: your app's bundle id.
+    "APNS_BUNDLE_ID": "",
     // Optional: Cloudflare account used by cf_* monitors (can also be set per monitor).
     "CF_ACCOUNT_ID": ""
   }
 
-  // Secrets (set with `npx wrangler secret put <NAME>`):
-  //   API_TOKEN          – long random string; the iOS app and admin API use it.
-  //   APNS_KEY_ID        – Key ID of your APNs auth key (.p8)
-  //   APNS_TEAM_ID       – Your Apple Developer Team ID
-  //   APNS_PRIVATE_KEY   – Contents of the .p8 file (including BEGIN/END lines)
+  // Secrets (`npm run setup` sets them):
+  //   API_TOKEN          – the iOS app and admin API use it.
+  //   APNS_KEY_ID, APNS_TEAM_ID, APNS_PRIVATE_KEY – direct mode only
   //   CF_API_TOKEN       – (optional) Cloudflare API token with Analytics:Read, for cf_* monitors
 }

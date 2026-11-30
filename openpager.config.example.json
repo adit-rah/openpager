@@ -1,14 +1,21 @@
 {
+  "server": {
+    "push_mode": "relay",
+    "relay_url": "https://openpager-relay.example.workers.dev",
+    "worker_name": "openpager",
+    "d1_database_name": "openpager",
+    "d1_database_id": "",
+    "cloudflare_account_id": ""
+  },
   "apple": {
     "team_id": "ABCDE12345",
     "bundle_id": "com.yourname.openpager",
     "apns_key_id": "XXXXXXXXXX",
     "apns_key_path": "./AuthKey_XXXXXXXXXX.p8"
   },
-  "cloudflare": {
-    "worker_name": "openpager",
-    "d1_database_name": "openpager",
-    "d1_database_id": "",
-    "account_id": ""
+  "relay": {
+    "worker_name": "openpager-relay",
+    "d1_database_name": "openpager-relay",
+    "d1_database_id": ""
   }
 }

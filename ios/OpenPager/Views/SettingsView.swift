@@ -179,8 +179,12 @@ struct SettingsView: View {
             }
             if let c = model.serverConfig {
                 LabeledContent("Version", value: c.version)
-                LabeledContent("APNs") {
-                    Text(c.apnsConfigured ? "Configured" : "Not configured").foregroundStyle(c.apnsConfigured ? Color.green : Color.red)
+                LabeledContent("Push delivery") {
+                    Text(c.pushMode == "relay" ? "Relay" : c.pushMode == "direct" ? "Direct (APNs)" : "Not configured")
+                        .foregroundStyle(c.pushConfigured ? Color.green : Color.red)
+                }
+                if let relay = c.relayUrl {
+                    LabeledContent("Relay", value: URL(string: relay)?.host ?? relay)
                 }
                 if let bundle = c.apnsBundleId, bundle != Bundle.main.bundleIdentifier {
                     Text("Server APNS_BUNDLE_ID (\(bundle)) doesn't match this app (\(Bundle.main.bundleIdentifier ?? "?")). Pushes will fail.")
@@ -541,7 +545,7 @@ struct DevicesView: View {
                             Text("This iPhone").font(.caption).padding(.horizontal, 6).background(Color.accentColor.opacity(0.2), in: Capsule())
                         }
                     }
-                    Text("\(d.environment) · …\(d.tokenSuffix ?? "") · seen \(d.lastSeenAt.date.relative)")
+                    Text("\(d.environment) · …\(d.tokenSuffix ?? "") · seen \(d.lastSeenAt.date.relative)\(d.encrypted == true ? " · 🔒 encrypted" : "")")
                         .font(.caption).foregroundStyle(.secondary)
                     if !d.enabled {
                         Text("Disabled\(d.lastError.map { ": \($0)" } ?? "")").font(.caption).foregroundStyle(.red)

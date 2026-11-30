@@ -11,7 +11,7 @@ cd "$CI_PRIMARY_REPOSITORY_PATH/ios"
 
 : "${OPENPAGER_TEAM_ID:?Set OPENPAGER_TEAM_ID in the Xcode Cloud workflow environment}"
 : "${OPENPAGER_BUNDLE_ID:?Set OPENPAGER_BUNDLE_ID in the Xcode Cloud workflow environment}"
-printf 'DEVELOPMENT_TEAM = %s\nPRODUCT_BUNDLE_IDENTIFIER = %s\n' "$OPENPAGER_TEAM_ID" "$OPENPAGER_BUNDLE_ID" > Config/Local.xcconfig
+printf 'DEVELOPMENT_TEAM = %s\nOPENPAGER_BUNDLE_ID = %s\n' "$OPENPAGER_TEAM_ID" "$OPENPAGER_BUNDLE_ID" > Config/Local.xcconfig
 
 brew install xcodegen
 xcodegen generate

@@ -8,6 +8,11 @@
 	<!-- Lets pages break through Focus modes. No Apple approval needed. -->
 	<key>com.apple.developer.usernotifications.time-sensitive</key>
 	<true/>
+	<!-- Shared with the Notification Service Extension (push decryption key). -->
+	<key>keychain-access-groups</key>
+	<array>
+		<string>$(AppIdentifierPrefix)$(OPENPAGER_BUNDLE_ID).shared</string>
+	</array>
 	<!--
 	  Critical Alerts (bypass silent switch + Do Not Disturb) need Apple's approval:
 	  https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/

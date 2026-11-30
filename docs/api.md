@@ -54,7 +54,7 @@ Records a heartbeat, or reports a failure. A POST body, or `?msg=`, is recorded 
 
 | Method & path | Description |
 |---|---|
-| `GET /v1/config` | Server version, whether APNs and the Cloudflare API are configured, and the bundle ID |
+| `GET /v1/config` | Server version, `push_mode` (`direct` \| `relay` \| `none`), `push_configured`, `relay_url`, `apns_bundle_id` (direct mode only), and whether the Cloudflare API is configured |
 | `GET /v1/summary` | Counts: `triggered`, `acknowledged`, `monitors_failing`, `monitors_total` |
 | `GET /v1/alerts?status=open\|triggered\|acknowledged\|resolved\|all&q=&limit=&before=` | List alerts, newest first. To get the next page, pass the response's `next_before` as `before`. |
 | `POST /v1/alerts` | Create alerts, same body as `/v1/events` |
@@ -66,7 +66,7 @@ Records a heartbeat, or reports a failure. A POST body, or `?msg=`, is recorded 
 | `POST /v1/alerts/:id/notes` | Body: `{ "message" }` |
 | `POST /v1/alerts/acknowledge-all` | |
 | `POST /v1/test` | Body: `{ "severity"?, "title"? }`. Sends a test page. |
-| `GET /v1/devices` · `POST /v1/devices` · `PATCH /v1/devices/:id` · `DELETE /v1/devices/:id` | The iOS app registers itself with `POST /v1/devices` and `{ token, name, environment: "sandbox"\|"production" }` |
+| `GET /v1/devices` · `POST /v1/devices` · `PATCH /v1/devices/:id` · `DELETE /v1/devices/:id` | The iOS app registers itself with `POST /v1/devices` and `{ token, name, environment: "sandbox"\|"production", push_key }`. `push_key` is a base64 32-byte AES key used to end-to-end encrypt notification text. Responses never include the token or the key. |
 | `GET /v1/monitors` · `POST /v1/monitors` · `GET/PATCH/DELETE /v1/monitors/:id` | See below |
 | `POST /v1/monitors/:id/run` | Run a check now. Returns `{ result: { ok, message, value }, monitor }`. |
 | `GET /v1/silences` · `POST /v1/silences` · `DELETE /v1/silences/:id` | Maintenance windows |
@@ -121,6 +121,12 @@ The matcher can use any of `service`, `source`, `severity`, `monitor_id` and `ti
 ## Push payload
 
 The iOS app receives this payload. It's useful if you build your own client.
+
+For devices that registered a `push_key`, `aps.alert` holds only generic text and `aps["mutable-content"]` is `1`. The real `{title, subtitle, body, thread_id}` arrive in `e`:
+- **Format:** base64 of `nonce(12) ‖ ciphertext ‖ tag(16)`, sealed with AES-256-GCM. This is CryptoKit's `AES.GCM.SealedBox(combined:)`.
+- **Removed from the clear:** `thread-id`, `severity` and `status`.
+
+See [relay.md](relay.md). This is the payload for a device without a key:
 
 ```json
 {

@@ -79,7 +79,12 @@ final class PushManager: NSObject, ObservableObject {
     func uploadToken() async {
         guard let token = deviceToken, let creds = Credentials.load() else { return }
         do {
-            try await APIClient(credentials: creds).registerDevice(token: token, name: UIDevice.current.name, environment: Self.apnsEnvironment)
+            try await APIClient(credentials: creds).registerDevice(
+                token: token,
+                name: UIDevice.current.name,
+                environment: Self.apnsEnvironment,
+                pushKey: PushKey.base64(PushKey.loadOrCreate())
+            )
             registrationError = nil
             lastRegisteredAt = Date()
         } catch {

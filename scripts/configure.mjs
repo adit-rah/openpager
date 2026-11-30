@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 // Generates the gitignored, deployment-specific files from one config:
 //
-//   openpager.config.json  ──▶  ios/Config/Local.xcconfig
-//                          └─▶  worker/wrangler.local.jsonc
+//   openpager.config.json  ──▶  worker/wrangler.local.jsonc   (your OpenPager server)
+//                          ├─▶  relay/wrangler.local.jsonc    (only if you publish an app build)
+//                          └─▶  ios/Config/Local.xcconfig     (only if you build the app)
 //
 // Nothing personal is ever written to tracked files. Every value can also come from an
 // environment variable (handy for CI and agents); env wins over the file.
 //
-//   node scripts/configure.mjs           # write outputs
-//   node scripts/configure.mjs --check   # validate only, exit 1 if something is missing
+//   node scripts/configure.mjs [--only=worker|relay|ios] [--check]
 //
 // No dependencies – plain Node 20+.
 
@@ -21,24 +21,47 @@ export const CONFIG_PATH = process.env.OPENPAGER_CONFIG
   ? resolve(process.env.OPENPAGER_CONFIG)
   : join(ROOT, "openpager.config.json");
 
-/** [config path, env var, required-for, description] */
+/** [config path, env var, default, description] */
 export const FIELDS = [
-  ["apple.team_id", "OPENPAGER_TEAM_ID", ["ios", "worker"], "10-char Apple Developer Team ID"],
-  ["apple.bundle_id", "OPENPAGER_BUNDLE_ID", ["ios", "worker"], "iOS bundle identifier, e.g. com.yourname.openpager"],
-  ["apple.apns_key_id", "OPENPAGER_APNS_KEY_ID", ["worker"], "Key ID of the APNs auth key (.p8)"],
-  ["apple.apns_key_path", "OPENPAGER_APNS_KEY_PATH", ["worker"], "Path to AuthKey_XXXXXXXXXX.p8 (relative to repo root)"],
-  ["cloudflare.worker_name", "OPENPAGER_WORKER_NAME", [], "Worker name (default: openpager)"],
-  ["cloudflare.d1_database_name", "OPENPAGER_D1_NAME", [], "D1 database name (default: openpager)"],
-  ["cloudflare.d1_database_id", "OPENPAGER_D1_ID", [], "D1 database id (setup fills this in)"],
-  ["cloudflare.account_id", "OPENPAGER_CF_ACCOUNT_ID", [], "Cloudflare account id for metric monitors (optional)"],
+  ["server.push_mode", "OPENPAGER_PUSH_MODE", "relay", '"relay" (use a published app via its relay) or "direct" (your own APNs key)'],
+  ["server.relay_url", "OPENPAGER_RELAY_URL", "", "Relay base URL of the app you installed (relay mode)"],
+  ["server.worker_name", "OPENPAGER_WORKER_NAME", "openpager", "Worker name"],
+  ["server.d1_database_name", "OPENPAGER_D1_NAME", "openpager", "D1 database name"],
+  ["server.d1_database_id", "OPENPAGER_D1_ID", "", "D1 database id (setup fills this in)"],
+  ["server.cloudflare_account_id", "OPENPAGER_CF_ACCOUNT_ID", "", "Account id for Cloudflare metric monitors (optional)"],
+  ["apple.team_id", "OPENPAGER_TEAM_ID", "", "10-character Apple Developer Team ID"],
+  ["apple.bundle_id", "OPENPAGER_BUNDLE_ID", "", "Bundle id of your app build, e.g. com.yourname.openpager"],
+  ["apple.apns_key_id", "OPENPAGER_APNS_KEY_ID", "", "Key ID of the APNs auth key (.p8)"],
+  ["apple.apns_key_path", "OPENPAGER_APNS_KEY_PATH", "", "Path to AuthKey_XXXXXXXXXX.p8 (relative to repo root)"],
+  ["relay.worker_name", "OPENPAGER_RELAY_WORKER_NAME", "openpager-relay", "Relay Worker name"],
+  ["relay.d1_database_name", "OPENPAGER_RELAY_D1_NAME", "openpager-relay", "Relay D1 database name"],
+  ["relay.d1_database_id", "OPENPAGER_RELAY_D1_ID", "", "Relay D1 database id (setup fills this in)"],
 ];
 
-const DEFAULTS = {
-  "cloudflare.worker_name": "openpager",
-  "cloudflare.d1_database_name": "openpager",
+const APNS_FIELDS = ["apple.team_id", "apple.bundle_id", "apple.apns_key_id", "apple.apns_key_path"];
+
+/** Which fields each target needs, given the rest of the config. */
+function requiredFields(cfg, target) {
+  switch (target) {
+    case "worker":
+      return ["server.push_mode", ...(cfg.server.push_mode === "direct" ? APNS_FIELDS : ["server.relay_url"])];
+    case "relay":
+      return APNS_FIELDS;
+    case "ios":
+      return ["apple.team_id", "apple.bundle_id"];
+    default:
+      throw new Error(`Unknown target ${target}`);
+  }
+}
+
+const PLACEHOLDERS = {
+  "apple.team_id": ["ABCDE12345"],
+  "apple.bundle_id": ["com.example.openpager", "com.yourname.openpager"],
+  "apple.apns_key_id": ["XXXXXXXXXX"],
+  "server.relay_url": ["https://openpager-relay.example.workers.dev"],
 };
 
-function getPath(obj, path) {
+export function getPath(obj, path) {
   return path.split(".").reduce((o, k) => (o && typeof o === "object" ? o[k] : undefined), obj);
 }
 
@@ -53,68 +76,81 @@ function setPath(obj, path, value) {
 export function loadConfig() {
   const file = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, "utf8")) : {};
   const cfg = {};
-  for (const [path, env] of FIELDS) {
-    const v = process.env[env] ?? getPath(file, path) ?? DEFAULTS[path] ?? "";
-    setPath(cfg, path, String(v).trim());
+  for (const [path, env, def] of FIELDS) {
+    setPath(cfg, path, String(process.env[env] ?? getPath(file, path) ?? def).trim());
   }
   return cfg;
 }
 
-/** Persist a value back into openpager.config.json (e.g. the D1 id once created). */
+/** Persist a value back into openpager.config.json (e.g. a D1 id once created). */
 export function saveConfigValue(path, value) {
   const file = existsSync(CONFIG_PATH) ? JSON.parse(readFileSync(CONFIG_PATH, "utf8")) : {};
   setPath(file, path, value);
   writeFileSync(CONFIG_PATH, JSON.stringify(file, null, 2) + "\n");
 }
 
-/** Returns human-readable problems for the given targets ("ios", "worker"). */
+/** Human-readable problems for the given targets ("worker", "relay", "ios"). */
 export function validate(cfg, targets) {
   const problems = [];
-  for (const [path, env, requiredFor, desc] of FIELDS) {
+  const required = new Set(targets.flatMap((t) => requiredFields(cfg, t)));
+  for (const [path, env, , desc] of FIELDS) {
     const v = getPath(cfg, path);
-    if (requiredFor.some((t) => targets.includes(t)) && !v) problems.push(`${path} (or $${env}) is required: ${desc}`);
+    if (!required.has(path)) continue;
+    if (!v) problems.push(`${path} (or $${env}) is required: ${desc}`);
+    else if (PLACEHOLDERS[path]?.includes(v)) problems.push(`${path} is still the example value — use your own`);
+  }
+  if (!["relay", "direct"].includes(cfg.server.push_mode)) problems.push(`server.push_mode must be "relay" or "direct"`);
+  if (required.has("server.relay_url") && cfg.server.relay_url && !/^https?:\/\/[^/]+/.test(cfg.server.relay_url)) {
+    problems.push("server.relay_url must be an http(s) URL");
   }
   const team = cfg.apple.team_id;
-  if (team && !/^[A-Z0-9]{10}$/.test(team)) problems.push(`apple.team_id "${team}" should be 10 uppercase letters/digits`);
-  const bundle = cfg.apple.bundle_id;
-  if (bundle && !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(bundle)) problems.push(`apple.bundle_id "${bundle}" is not a valid bundle identifier`);
-  const placeholders = { "apple.team_id": ["ABCDE12345"], "apple.bundle_id": ["com.example.openpager", "com.yourname.openpager"], "apple.apns_key_id": ["XXXXXXXXXX"] };
-  for (const [path, values] of Object.entries(placeholders)) {
-    const requiredFor = FIELDS.find((f) => f[0] === path)[2];
-    if (requiredFor.some((t) => targets.includes(t)) && values.includes(getPath(cfg, path))) problems.push(`${path} is still the example value — use your own`);
+  if (required.has("apple.team_id") && team && !/^[A-Z0-9]{10}$/.test(team)) {
+    problems.push(`apple.team_id "${team}" should be 10 uppercase letters/digits`);
   }
-  if (targets.includes("worker") && cfg.apple.apns_key_path && !existsSync(resolve(ROOT, cfg.apple.apns_key_path))) {
+  const bundle = cfg.apple.bundle_id;
+  if (required.has("apple.bundle_id") && bundle && !/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)+$/.test(bundle)) {
+    problems.push(`apple.bundle_id "${bundle}" is not a valid bundle identifier`);
+  }
+  if (required.has("apple.apns_key_path") && cfg.apple.apns_key_path && !existsSync(resolve(ROOT, cfg.apple.apns_key_path))) {
     problems.push(`apple.apns_key_path: ${cfg.apple.apns_key_path} not found`);
   }
   return problems;
 }
 
+const HEADER = "// Generated by scripts/configure.mjs from openpager.config.json — do not edit or commit.\n";
+
 export function writeXcconfig(cfg) {
   const out = join(ROOT, "ios/Config/Local.xcconfig");
-  writeFileSync(
-    out,
-    `// Generated by scripts/configure.mjs from openpager.config.json — do not edit or commit.\n` +
-      `DEVELOPMENT_TEAM = ${cfg.apple.team_id}\n` +
-      `PRODUCT_BUNDLE_IDENTIFIER = ${cfg.apple.bundle_id}\n`,
-  );
+  writeFileSync(out, `${HEADER}DEVELOPMENT_TEAM = ${cfg.apple.team_id}\nOPENPAGER_BUNDLE_ID = ${cfg.apple.bundle_id}\n`);
   return out;
 }
 
-function setJsonc(text, key, value) {
+function setJsonc(text, key, value, file) {
   const re = new RegExp(`("${key}"\\s*:\\s*)"[^"]*"`);
-  if (!re.test(text)) throw new Error(`"${key}" not found in worker/wrangler.jsonc`);
+  if (!re.test(text)) throw new Error(`"${key}" not found in ${file}`);
   return text.replace(re, `$1${JSON.stringify(value)}`);
 }
 
-export function writeWranglerLocal(cfg) {
-  let text = readFileSync(join(ROOT, "worker/wrangler.jsonc"), "utf8");
-  text = text.replace(/^\{/, "// Generated by scripts/configure.mjs from openpager.config.json — do not edit or commit.\n{");
-  text = setJsonc(text, "name", cfg.cloudflare.worker_name);
-  text = setJsonc(text, "database_name", cfg.cloudflare.d1_database_name);
-  if (cfg.cloudflare.d1_database_id) text = setJsonc(text, "database_id", cfg.cloudflare.d1_database_id);
-  text = setJsonc(text, "APNS_BUNDLE_ID", cfg.apple.bundle_id);
-  text = setJsonc(text, "CF_ACCOUNT_ID", cfg.cloudflare.account_id);
-  const out = join(ROOT, "worker/wrangler.local.jsonc");
+/** Writes <dir>/wrangler.local.jsonc for "worker" or "relay". */
+export function writeWranglerLocal(cfg, target) {
+  const dir = target === "relay" ? "relay" : "worker";
+  const src = `${dir}/wrangler.jsonc`;
+  let text = HEADER + readFileSync(join(ROOT, src), "utf8");
+  if (target === "relay") {
+    text = setJsonc(text, "name", cfg.relay.worker_name, src);
+    text = setJsonc(text, "database_name", cfg.relay.d1_database_name, src);
+    if (cfg.relay.d1_database_id) text = setJsonc(text, "database_id", cfg.relay.d1_database_id, src);
+    text = setJsonc(text, "APNS_BUNDLE_ID", cfg.apple.bundle_id, src);
+  } else {
+    text = setJsonc(text, "name", cfg.server.worker_name, src);
+    text = setJsonc(text, "database_name", cfg.server.d1_database_name, src);
+    if (cfg.server.d1_database_id) text = setJsonc(text, "database_id", cfg.server.d1_database_id, src);
+    text = setJsonc(text, "PUSH_MODE", cfg.server.push_mode, src);
+    text = setJsonc(text, "RELAY_URL", cfg.server.push_mode === "relay" ? cfg.server.relay_url : "", src);
+    text = setJsonc(text, "APNS_BUNDLE_ID", cfg.server.push_mode === "direct" ? cfg.apple.bundle_id : "", src);
+    text = setJsonc(text, "CF_ACCOUNT_ID", cfg.server.cloudflare_account_id, src);
+  }
+  const out = join(ROOT, dir, "wrangler.local.jsonc");
   writeFileSync(out, text);
   return out;
 }
@@ -124,21 +160,22 @@ export function writeWranglerLocal(cfg) {
 if (import.meta.url === pathToFileURL(process.argv[1] ?? "").href) {
   const check = process.argv.includes("--check");
   const only = process.argv.find((a) => a.startsWith("--only="))?.slice(7);
-  const targets = only ? [only] : ["ios", "worker"];
   if (!existsSync(CONFIG_PATH)) {
     console.error(`No config at ${CONFIG_PATH} — using environment variables only.`);
     console.error(`Tip: cp openpager.config.example.json openpager.config.json\n`);
   }
   const cfg = loadConfig();
+  // By default: the server always; the app if Apple details are present; the relay only on request.
+  const appleFilledIn = ["apple.team_id", "apple.bundle_id"].every((p) => getPath(cfg, p) && !PLACEHOLDERS[p].includes(getPath(cfg, p)));
+  const targets = only ? [only] : ["worker", ...(appleFilledIn ? ["ios"] : [])];
   const problems = validate(cfg, targets);
   if (problems.length) {
-    console.error("Config problems:\n  - " + problems.join("\n  - "));
+    console.error(`Config problems (${targets.join(", ")}):\n  - ` + problems.join("\n  - "));
     process.exit(1);
   }
   if (check) {
-    console.log("Config OK");
+    console.log(`Config OK for: ${targets.join(", ")}`);
     process.exit(0);
   }
-  if (targets.includes("ios")) console.log(`wrote ${writeXcconfig(cfg)}`);
-  if (targets.includes("worker")) console.log(`wrote ${writeWranglerLocal(cfg)}`);
+  for (const t of targets) console.log(`wrote ${t === "ios" ? writeXcconfig(cfg) : writeWranglerLocal(cfg, t)}`);
 }

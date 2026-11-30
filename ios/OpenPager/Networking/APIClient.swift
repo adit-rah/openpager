@@ -61,11 +61,13 @@ struct APIClient {
         let token: String
         let name: String
         let environment: String
+        /// Base64 AES-256 key; the server end-to-end encrypts notification text with it.
+        let push_key: String
     }
 
     @discardableResult
-    func registerDevice(token: String, name: String, environment: String) async throws -> OkResponse {
-        try await request("POST", "v1/devices", body: RegisterDevice(token: token, name: name, environment: environment))
+    func registerDevice(token: String, name: String, environment: String, pushKey: String) async throws -> OkResponse {
+        try await request("POST", "v1/devices", body: RegisterDevice(token: token, name: name, environment: environment, push_key: pushKey))
     }
 
     func devices() async throws -> [Device] {

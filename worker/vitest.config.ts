@@ -15,6 +15,7 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             TEST_APNS_PUBLIC_KEY: publicKey.export({ type: "spki", format: "pem" }).toString(),
             API_TOKEN: "test-admin-token-0123456789",
+            PUSH_MODE: "direct",
             APNS_KEY_ID: "ABC123DEFG",
             APNS_TEAM_ID: "TEAM123456",
             APNS_PRIVATE_KEY: privateKey.export({ type: "pkcs8", format: "pem" }).toString(),

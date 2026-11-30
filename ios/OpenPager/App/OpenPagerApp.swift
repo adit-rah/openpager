@@ -52,6 +52,7 @@ final class AppModel: ObservableObject {
             try? await api.deleteDevice(me.id)
         }
         Credentials.clear()
+        PushKey.reset()
         credentials = nil
         serverConfig = nil
         UIApplication.shared.unregisterForRemoteNotifications()

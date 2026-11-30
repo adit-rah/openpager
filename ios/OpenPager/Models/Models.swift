@@ -232,15 +232,21 @@ struct Summary: Codable {
 struct ServerConfig: Codable {
     let version: String
     let baseUrl: String
-    let apnsConfigured: Bool
+    /// "direct", "relay" or "none".
+    let pushMode: String
+    let pushConfigured: Bool
+    /// Set in direct mode only; must equal this app's bundle id.
     let apnsBundleId: String?
+    let relayUrl: String?
     let cloudflareApiConfigured: Bool
     let cloudflareAccountId: String?
     enum CodingKeys: String, CodingKey {
         case version
         case baseUrl = "base_url"
-        case apnsConfigured = "apns_configured"
+        case pushMode = "push_mode"
+        case pushConfigured = "push_configured"
         case apnsBundleId = "apns_bundle_id"
+        case relayUrl = "relay_url"
         case cloudflareApiConfigured = "cloudflare_api_configured"
         case cloudflareAccountId = "cloudflare_account_id"
     }
@@ -255,8 +261,9 @@ struct Device: Codable, Identifiable, Hashable {
     let lastSeenAt: EpochMillis
     let lastError: String?
     let tokenSuffix: String?
+    let encrypted: Bool?
     enum CodingKeys: String, CodingKey {
-        case id, name, environment, enabled
+        case id, name, environment, enabled, encrypted
         case createdAt = "created_at"
         case lastSeenAt = "last_seen_at"
         case lastError = "last_error"

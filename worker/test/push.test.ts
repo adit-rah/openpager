@@ -53,7 +53,7 @@ describe("end-to-end encrypted push content", () => {
 });
 
 describe("relay mode", () => {
-  const RELAY = { PUSH_MODE: "relay", RELAY_URL: "https://relay.test/", APNS_KEY_ID: undefined };
+  const RELAY = { PUSH_MODE: "relay", RELAY_URL: "https://relay.test/" };
 
   function mockRelay() {
     const seen = { registrations: 0, pushes: [] as any[], auth: [] as string[] };
