@@ -1,25 +1,42 @@
 import SwiftUI
 
 struct MonitorsView: View {
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var push: PushManager
-    @State private var monitors: [Monitor] = []
-    @State private var error: String?
-    @State private var loaded = false
+    @Environment(PagerStore.self) private var store
     @State private var showNew = false
 
     var body: some View {
+        let failing = store.monitors.filter { $0.enabled && $0.state == "failing" }
+        let healthy = store.monitors.filter { $0.enabled && $0.state == "ok" }
+        let other = store.monitors.filter { !$0.enabled || ($0.state != "ok" && $0.state != "failing") }
+
         NavigationStack {
             List {
-                if let error {
-                    ErrorBanner(message: error).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
+                if store.monitorsPhase == .loading && store.monitors.isEmpty {
+                    Section { ProgressView().frame(maxWidth: .infinity) }
                 }
-                ForEach(monitors) { m in
-                    NavigationLink(value: m) { MonitorRow(monitor: m) }
+                if !failing.isEmpty {
+                    Section {
+                        ForEach(failing) { link($0) }
+                    } header: {
+                        Label("Failing", systemImage: "xmark.octagon.fill").foregroundStyle(.red)
+                    }
+                }
+                if !healthy.isEmpty {
+                    Section {
+                        ForEach(healthy) { link($0) }
+                    } header: {
+                        Label("Healthy", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                    }
+                }
+                if !other.isEmpty {
+                    Section("Paused & pending") {
+                        ForEach(other) { link($0) }
+                    }
                 }
             }
+            .listStyle(.insetGrouped)
             .overlay {
-                if loaded && monitors.isEmpty && error == nil {
+                if store.monitorsPhase == .loaded && store.monitors.isEmpty {
                     ContentUnavailableView {
                         Label("No monitors", systemImage: "waveform.path.ecg")
                     } description: {
@@ -30,32 +47,22 @@ struct MonitorsView: View {
                 }
             }
             .navigationTitle("Monitors")
-            .navigationDestination(for: Monitor.self) { m in
-                MonitorDetailView(monitor: m, onChange: { Task { await load() } })
-            }
+            .navigationDestination(for: Monitor.self) { MonitorDetailView(monitor: $0) }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { showNew = true } label: { Image(systemName: "plus") }
+                        .accessibilityLabel("Add monitor")
                 }
             }
             .sheet(isPresented: $showNew) {
-                MonitorEditorView(existing: nil) { _ in Task { await load() } }
+                MonitorEditorView(existing: nil) { store.replace($0) }
             }
-            .refreshable { await load() }
-            .task { await load() }
-            .onChange(of: push.refreshTick) { _, _ in Task { await load() } }
+            .refreshable { await store.refreshMonitors() }
         }
     }
 
-    private func load() async {
-        guard let api = model.api else { return }
-        do {
-            monitors = try await api.monitors()
-            error = nil
-        } catch {
-            self.error = error.localizedDescription
-        }
-        loaded = true
+    private func link(_ m: Monitor) -> some View {
+        NavigationLink(value: m) { MonitorRow(monitor: m) }
     }
 }
 
@@ -63,29 +70,34 @@ struct MonitorRow: View {
     let monitor: Monitor
     var body: some View {
         HStack(spacing: 12) {
-            Circle().fill(monitor.stateColor).frame(width: 10, height: 10)
+            Image(systemName: monitor.type.icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(monitor.stateColor)
+                .frame(width: 34, height: 34)
+                .background(monitor.stateColor.opacity(0.15), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                HStack {
-                    Image(systemName: monitor.type.icon).foregroundStyle(.secondary)
-                    Text(monitor.name).font(.headline)
-                }
-                if let msg = monitor.lastMessage {
-                    Text(msg).font(.caption).foregroundStyle(.secondary).lineLimit(2)
-                } else {
-                    Text(monitor.enabled ? "Not checked yet" : "Paused").font(.caption).foregroundStyle(.secondary)
-                }
+                Text(monitor.name).font(.body.weight(.semibold)).lineLimit(1)
+                Text(monitor.lastMessage ?? (monitor.enabled ? "Not checked yet" : "Paused"))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+            Spacer(minLength: 4)
+            if let checked = monitor.lastCheckedAt ?? monitor.lastHeartbeatAt {
+                Text(checked.date.relative).font(.caption2).foregroundStyle(.tertiary).monospacedDigit()
             }
         }
         .padding(.vertical, 2)
-        .opacity(monitor.enabled ? 1 : 0.6)
+        .opacity(monitor.enabled ? 1 : 0.55)
+        .accessibilityElement(children: .combine)
     }
 }
 
 struct MonitorDetailView: View {
     @State var monitor: Monitor
-    var onChange: () -> Void
 
     @EnvironmentObject private var model: AppModel
+    @Environment(PagerStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @State private var lastResult: CheckResult?
     @State private var running = false
@@ -168,7 +180,7 @@ struct MonitorDetailView: View {
         .sheet(isPresented: $showEdit) {
             MonitorEditorView(existing: monitor) { updated in
                 monitor = updated
-                onChange()
+                store.replace(updated)
             }
         }
         .confirmationDialog("Delete \(monitor.name)?", isPresented: $confirmDelete, titleVisibility: .visible) {
@@ -190,8 +202,9 @@ struct MonitorDetailView: View {
             let r = try await api.runMonitor(monitor.id)
             lastResult = r.result
             monitor = r.monitor
+            store.replace(r.monitor)
             error = nil
-            onChange()
+            Haptics.success()
         } catch {
             self.error = error.localizedDescription
         }
@@ -201,7 +214,7 @@ struct MonitorDetailView: View {
         guard let api = model.api else { return }
         do {
             monitor = try await api.setMonitorEnabled(monitor.id, enabled)
-            onChange()
+            store.replace(monitor)
         } catch {
             self.error = error.localizedDescription
         }
@@ -211,7 +224,7 @@ struct MonitorDetailView: View {
         guard let api = model.api else { return }
         do {
             try await api.deleteMonitor(monitor.id)
-            onChange()
+            store.removeMonitor(id: monitor.id)
             dismiss()
         } catch {
             self.error = error.localizedDescription

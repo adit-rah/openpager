@@ -6,254 +6,171 @@ struct SettingsView: View {
     @EnvironmentObject private var push: PushManager
     @State private var settings: PagerSettings?
     @State private var saved: PagerSettings?
+    @State private var saveState: SaveState = .idle
     @State private var error: String?
     @State private var testSeverity: Severity = .critical
     @State private var testStatus: String?
     @State private var confirmSignOut = false
 
+    enum SaveState: Equatable { case idle, saving, saved, failed }
+
     var body: some View {
         NavigationStack {
             Form {
                 if let error {
-                    Section { ErrorBanner(message: error).listRowBackground(Color.clear).listRowInsets(EdgeInsets()) }
+                    Section { ErrorBanner(message: error, retry: { Task { await load() } }) }
+                        .listRowBackground(Color.clear)
+                        .listRowInsets(EdgeInsets())
                 }
-
-                notificationSection
+                SetupChecklist()
                 testSection
-
                 if settings != nil {
-                    escalationSection
-                    quietHoursSection
-                    routingSection
+                    Section("Paging") {
+                        NavigationLink {
+                            PagingSettingsView(settings: bound)
+                        } label: {
+                            settingsLink("Escalation & quiet hours", icon: "bell.and.waves.left.and.right", color: .red, detail: escalationSummary)
+                        }
+                        NavigationLink {
+                            DeliverySettingsView(settings: bound)
+                        } label: {
+                            settingsLink("Delivery & sound", icon: "speaker.wave.3.fill", color: .blue, detail: settings?.criticalAlertsEnabled == true ? "Critical alerts on" : nil)
+                        }
+                    }
                 }
-
                 Section("Manage") {
-                    NavigationLink { SilencesView() } label: { Label("Maintenance windows", systemImage: "speaker.slash") }
-                    NavigationLink { IntegrationKeysView() } label: { Label("Integrations & keys", systemImage: "key.horizontal") }
-                    NavigationLink { DevicesView() } label: { Label("Devices", systemImage: "iphone") }
+                    NavigationLink { SilencesView() } label: { settingsLink("Maintenance windows", icon: "speaker.slash.fill", color: .purple) }
+                    NavigationLink { IntegrationKeysView() } label: { settingsLink("Integrations & keys", icon: "key.horizontal.fill", color: .orange) }
+                    NavigationLink { DevicesView() } label: { settingsLink("Devices", icon: "iphone", color: .gray) }
                 }
-
                 serverSection
+                Section {
+                    Link(destination: URL(string: "https://github.com/adit-rah/openpager")!) {
+                        settingsLink("Source code & docs", icon: "chevron.left.forwardslash.chevron.right", color: .indigo)
+                    }
+                } footer: {
+                    Text("OpenPager \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "") (\(Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""))")
+                        .frame(maxWidth: .infinity)
+                }
             }
             .navigationTitle("Settings")
             .toolbar {
-                if settings != nil && settings != saved {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("Save") { Task { await save() } }.bold()
-                    }
-                }
+                ToolbarItem(placement: .topBarTrailing) { saveIndicator }
             }
             .task { await load() }
             .refreshable { await load() }
+            // Auto-save, debounced so steppers and sliders don't spam the server.
+            .task(id: settings) {
+                guard let settings, let saved, settings != saved else { return }
+                try? await Task.sleep(for: .milliseconds(800))
+                guard !Task.isCancelled else { return }
+                await save(settings)
+            }
             .confirmationDialog("Sign out?", isPresented: $confirmSignOut, titleVisibility: .visible) {
                 Button("Sign out & stop pages to this phone", role: .destructive) { Task { await model.signOut() } }
             }
         }
     }
 
-    // MARK: Sections
+    private var bound: Binding<PagerSettings> {
+        Binding(get: { settings ?? saved! }, set: { settings = $0 })
+    }
 
-    private var notificationSection: some View {
-        Section {
-            LabeledContent("Notifications") {
-                Text(push.authorization == .authorized ? "Allowed" : push.authorization == .denied ? "Denied" : "Not set")
-                    .foregroundStyle(push.authorization == .authorized ? Color.green : Color.red)
-            }
-            LabeledContent("Time-sensitive") { settingLabel(push.timeSensitiveSetting) }
-            LabeledContent("Critical alerts") { settingLabel(push.criticalAlertSetting) }
-            LabeledContent("Push environment", value: PushManager.apnsEnvironment)
-            if let err = push.registrationError {
-                Text(err).font(.footnote).foregroundStyle(.red)
-            } else if let at = push.lastRegisteredAt {
-                Text("Registered with server \(at.relative)").font(.footnote).foregroundStyle(.secondary)
-            }
-            if push.authorization == .denied {
-                Button("Open iOS Settings") {
-                    if let url = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(url) }
-                }
-            } else {
-                Button("Re-register this device") { Task { await push.requestPermissionAndRegister() } }
-            }
-        } header: {
-            Text("This iPhone")
-        } footer: {
-            Text("Enable Time-Sensitive notifications for OpenPager in each Focus mode so pages break through. Critical alerts require Apple's entitlement — see the README.")
+    private var escalationSummary: String? {
+        guard let e = settings?.escalation else { return nil }
+        return e.enabled ? "Every \(e.repeatIntervalMinutes) min" : "Off"
+    }
+
+    @ViewBuilder
+    private var saveIndicator: some View {
+        switch saveState {
+        case .idle: EmptyView()
+        case .saving: ProgressView()
+        case .saved: Label("Saved", systemImage: "checkmark").labelStyle(.titleAndIcon).font(.footnote).foregroundStyle(.green)
+        case .failed: Label("Not saved", systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(.red)
         }
     }
 
     private var testSection: some View {
         Section {
-            Picker("Severity", selection: $testSeverity) {
-                ForEach(Severity.allCases) { Text($0.label).tag($0) }
-            }
-            Button {
-                Task { await sendTest() }
-            } label: {
-                Label("Send test page", systemImage: "paperplane.fill")
+            HStack {
+                Button {
+                    Task { await sendTest() }
+                } label: {
+                    Label("Send test page", systemImage: "paperplane.fill")
+                }
+                Spacer()
+                Picker("Severity", selection: $testSeverity) {
+                    ForEach(Severity.allCases) { Text($0.label).tag($0) }
+                }
+                .labelsHidden()
+                .pickerStyle(.menu)
             }
             if let testStatus { Text(testStatus).font(.footnote).foregroundStyle(.secondary) }
-        } header: {
-            Text("Test")
-        }
-    }
-
-    private var escalationSection: some View {
-        Section {
-            Toggle("Re-page until acknowledged", isOn: bind(\.escalation.enabled))
-            if settings?.escalation.enabled == true {
-                Stepper("Every \(settings!.escalation.repeatIntervalMinutes) min", value: bind(\.escalation.repeatIntervalMinutes), in: 1...120)
-                Stepper(
-                    settings!.escalation.maxRepeats == 0 ? "Repeat forever" : "Up to \(settings!.escalation.maxRepeats) repeats",
-                    value: bind(\.escalation.maxRepeats), in: 0...200
-                )
-                ForEach(Severity.allCases) { sev in
-                    Toggle(sev.label, isOn: Binding(
-                        get: { settings?.escalation.severities.contains(sev) ?? false },
-                        set: { on in
-                            guard var s = settings else { return }
-                            s.escalation.severities.removeAll { $0 == sev }
-                            if on { s.escalation.severities.append(sev) }
-                            settings = s
-                        }
-                    ))
-                }
-            }
-        } header: {
-            Text("Escalation")
         } footer: {
-            Text("Un-acknowledged alerts of the selected severities page you again on this schedule.")
-        }
-    }
-
-    private var quietHoursSection: some View {
-        Section {
-            Toggle("Quiet hours", isOn: bind(\.quietHours.enabled))
-            if settings?.quietHours.enabled == true {
-                DatePicker("From", selection: timeBinding(\.quietHours.start), displayedComponents: .hourAndMinute)
-                DatePicker("To", selection: timeBinding(\.quietHours.end), displayedComponents: .hourAndMinute)
-                Picker("Still page for", selection: bind(\.quietHours.minSeverity)) {
-                    ForEach(Severity.allCases) { Text("\($0.label) and above").tag($0) }
-                }
-                LabeledContent("Time zone", value: settings?.quietHours.timezone ?? "")
-                if settings?.quietHours.timezone != TimeZone.current.identifier {
-                    Button("Use \(TimeZone.current.identifier)") { settings?.quietHours.timezone = TimeZone.current.identifier }
-                }
-            }
-        } header: {
-            Text("Quiet hours")
-        } footer: {
-            Text("During quiet hours, lower-severity alerts arrive silently and are not re-paged.")
-        }
-    }
-
-    private var routingSection: some View {
-        Section {
-            Toggle("Critical alerts entitlement granted", isOn: bind(\.criticalAlertsEnabled))
-            if settings?.criticalAlertsEnabled == true {
-                VStack(alignment: .leading) {
-                    Text("Critical volume: \(Int((settings?.criticalVolume ?? 1) * 100))%")
-                    Slider(value: bind(\.criticalVolume), in: 0...1, step: 0.1)
-                }
-            }
-            ForEach(Severity.allCases) { sev in
-                Picker(sev.label, selection: Binding(
-                    get: { settings?.routing[sev.rawValue] ?? .active },
-                    set: { settings?.routing[sev.rawValue] = $0 }
-                )) {
-                    ForEach(InterruptionLevel.allCases) { Text($0.label).tag($0) }
-                }
-            }
-            Toggle("Notify when resolved", isOn: bind(\.notifyOnResolve))
-            Stepper("Max \(settings?.maxPushesPerMinute ?? 30) pushes/min", value: bind(\.maxPushesPerMinute), in: 1...300, step: 5)
-        } header: {
-            Text("Delivery")
-        } footer: {
-            Text("Without the critical alerts entitlement, critical pages are sent as time-sensitive.")
+            Text("Checks the whole path: server → push → this iPhone. Acknowledge it to stop re-paging.")
         }
     }
 
     private var serverSection: some View {
-        Section {
+        Section("Server") {
             if let creds = model.credentials {
-                LabeledContent("Server", value: creds.serverURL.host ?? creds.serverURL.absoluteString)
+                LabeledContent("Address", value: creds.serverURL.host ?? creds.serverURL.absoluteString)
             }
             if let c = model.serverConfig {
-                LabeledContent("Version", value: c.version)
                 LabeledContent("Push delivery") {
-                    Text(c.pushMode == "relay" ? "Relay" : c.pushMode == "direct" ? "Direct (APNs)" : "Not configured")
-                        .foregroundStyle(c.pushConfigured ? Color.green : Color.red)
-                }
-                if let relay = c.relayUrl {
-                    LabeledContent("Relay", value: URL(string: relay)?.host ?? relay)
+                    Text(c.pushMode == "relay" ? "Relay (encrypted)" : c.pushMode == "direct" ? "Direct" : "Not configured")
+                        .foregroundStyle(c.pushConfigured ? Color.secondary : Color.red)
                 }
                 if let bundle = c.apnsBundleId, bundle != Bundle.main.bundleIdentifier {
-                    Text("Server APNS_BUNDLE_ID (\(bundle)) doesn't match this app (\(Bundle.main.bundleIdentifier ?? "?")). Pushes will fail.")
+                    Label("Server is set up for \(bundle), not this app — pushes will fail.", systemImage: "exclamationmark.triangle.fill")
                         .font(.footnote)
                         .foregroundStyle(.red)
                 }
-                LabeledContent("Cloudflare API") {
-                    Text(c.cloudflareApiConfigured ? "Configured" : "Not configured").foregroundStyle(c.cloudflareApiConfigured ? Color.green : Color.secondary)
-                }
+                LabeledContent("Cloudflare metrics", value: c.cloudflareApiConfigured ? "Connected" : "Not set up")
+                LabeledContent("Server version", value: c.version)
             }
             Button("Sign out", role: .destructive) { confirmSignOut = true }
-        } header: {
-            Text("Server")
         }
     }
 
-    // MARK: Helpers
-
-    private func settingLabel(_ s: UNNotificationSetting) -> Text {
-        switch s {
-        case .enabled: return Text("On").foregroundColor(.green)
-        case .disabled: return Text("Off").foregroundColor(.orange)
-        default: return Text("Unavailable").foregroundColor(.secondary)
+    private func settingsLink(_ title: String, icon: String, color: Color, detail: String? = nil) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(.white)
+                .frame(width: 29, height: 29)
+                .background(color.gradient, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+            Text(title).foregroundStyle(.primary)
+            Spacer()
+            if let detail { Text(detail).foregroundStyle(.secondary) }
         }
-    }
-
-    private func bind<T>(_ kp: WritableKeyPath<PagerSettings, T>) -> Binding<T> {
-        Binding(
-            get: { settings![keyPath: kp] },
-            set: { settings![keyPath: kp] = $0 }
-        )
-    }
-
-    /// Bridges an "HH:MM" string to a Date for DatePicker.
-    private func timeBinding(_ kp: WritableKeyPath<PagerSettings, String>) -> Binding<Date> {
-        Binding(
-            get: {
-                let parts = (settings?[keyPath: kp] ?? "00:00").split(separator: ":").compactMap { Int($0) }
-                return Calendar.current.date(bySettingHour: parts.first ?? 0, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: Date()) ?? Date()
-            },
-            set: { date in
-                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
-                settings?[keyPath: kp] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
-            }
-        )
     }
 
     private func load() async {
         guard let api = model.api else { return }
         do {
             let s = try await api.settings()
-            settings = s
             saved = s
+            settings = s
             error = nil
         } catch {
             self.error = error.localizedDescription
         }
-        await push.refreshAuthorization()
     }
 
-    private func save() async {
-        guard let api = model.api, let settings else { return }
+    private func save(_ s: PagerSettings) async {
+        guard let api = model.api else { return }
+        saveState = .saving
         do {
-            let s = try await api.saveSettings(settings)
-            self.settings = s
-            saved = s
-            error = nil
-            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            let result = try await api.saveSettings(s)
+            saved = result
+            if settings == s { settings = result }
+            saveState = .saved
+            try? await Task.sleep(for: .seconds(2))
+            if saveState == .saved { saveState = .idle }
         } catch {
+            saveState = .failed
             self.error = error.localizedDescription
         }
     }
@@ -263,11 +180,174 @@ struct SettingsView: View {
         testStatus = "Sending…"
         do {
             try await api.sendTestPage(severity: testSeverity)
-            testStatus = "Sent. It should arrive within a few seconds — acknowledge it to stop re-paging."
+            testStatus = "Sent — it should arrive within a few seconds."
+            Haptics.success()
         } catch {
             testStatus = nil
             self.error = error.localizedDescription
         }
+    }
+}
+
+/// At-a-glance "will paging actually work?" checks for this iPhone.
+private struct SetupChecklist: View {
+    @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var push: PushManager
+
+    var body: some View {
+        Section {
+            check("Notifications allowed", ok: push.authorization == .authorized,
+                  fix: push.authorization == .denied ? "Turn on in iOS Settings" : "Tap to enable")
+            check("Breaks through Focus", ok: push.timeSensitiveSetting == .enabled, fix: "Allow Time Sensitive in iOS Settings")
+            check("Registered with server", ok: push.lastRegisteredAt != nil && push.registrationError == nil,
+                  fix: push.registrationError ?? "Tap to retry")
+            check("Server can send pushes", ok: model.serverConfig?.pushConfigured ?? false,
+                  fix: model.serverConfig == nil ? "Checking…" : "Configure APNs or a relay on the server")
+            if push.criticalAlertSetting == .enabled {
+                check("Critical alerts", ok: true, fix: "")
+            }
+        } header: {
+            Text("This iPhone")
+        }
+    }
+
+    private func check(_ title: String, ok: Bool, fix: String) -> some View {
+        Button {
+            guard !ok else { return }
+            if push.authorization == .notDetermined {
+                Task { await push.requestPermissionAndRegister() }
+            } else if title == "Registered with server" {
+                Task { await push.uploadToken(force: true) }
+            } else if let url = URL(string: UIApplication.openNotificationSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: ok ? "checkmark.circle.fill" : "exclamationmark.circle.fill")
+                    .font(.title3)
+                    .foregroundStyle(ok ? Color.green : Color.orange)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).foregroundStyle(.primary)
+                    if !ok { Text(fix).font(.caption).foregroundStyle(.secondary) }
+                }
+            }
+        }
+        .disabled(ok)
+        .accessibilityLabel("\(title): \(ok ? "OK" : fix)")
+    }
+}
+
+struct PagingSettingsView: View {
+    @Binding var settings: PagerSettings
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Re-page until acknowledged", isOn: $settings.escalation.enabled)
+                if settings.escalation.enabled {
+                    Stepper("Every \(settings.escalation.repeatIntervalMinutes) min", value: $settings.escalation.repeatIntervalMinutes, in: 1...120)
+                    Stepper(settings.escalation.maxRepeats == 0 ? "Repeat until acknowledged" : "Up to \(settings.escalation.maxRepeats) repeats",
+                            value: $settings.escalation.maxRepeats, in: 0...200)
+                }
+            } header: {
+                Text("Escalation")
+            } footer: {
+                Text("Un-acknowledged alerts page you again on this schedule.")
+            }
+            if settings.escalation.enabled {
+                Section("Re-page for") {
+                    ForEach(Severity.allCases) { sev in
+                        Toggle(isOn: Binding(
+                            get: { settings.escalation.severities.contains(sev) },
+                            set: { on in
+                                settings.escalation.severities.removeAll { $0 == sev }
+                                if on { settings.escalation.severities.append(sev) }
+                            }
+                        )) {
+                            Label(sev.label, systemImage: sev.icon).foregroundStyle(sev.color)
+                        }
+                    }
+                }
+            }
+            Section {
+                Toggle("Quiet hours", isOn: $settings.quietHours.enabled)
+                if settings.quietHours.enabled {
+                    DatePicker("From", selection: time(\.quietHours.start), displayedComponents: .hourAndMinute)
+                    DatePicker("To", selection: time(\.quietHours.end), displayedComponents: .hourAndMinute)
+                    Picker("Still page for", selection: $settings.quietHours.minSeverity) {
+                        ForEach(Severity.allCases) { Text("\($0.label) and above").tag($0) }
+                    }
+                    LabeledContent("Time zone", value: settings.quietHours.timezone)
+                    if settings.quietHours.timezone != TimeZone.current.identifier {
+                        Button("Use \(TimeZone.current.identifier)") { settings.quietHours.timezone = TimeZone.current.identifier }
+                    }
+                }
+            } header: {
+                Text("Quiet hours")
+            } footer: {
+                Text("During quiet hours, lower-severity alerts arrive silently and aren't re-paged.")
+            }
+        }
+        .navigationTitle("Escalation")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    /// Bridges an "HH:MM" string to a Date for DatePicker.
+    private func time(_ kp: WritableKeyPath<PagerSettings, String>) -> Binding<Date> {
+        Binding(
+            get: {
+                let parts = settings[keyPath: kp].split(separator: ":").compactMap { Int($0) }
+                return Calendar.current.date(bySettingHour: parts.first ?? 0, minute: parts.count > 1 ? parts[1] : 0, second: 0, of: Date()) ?? Date()
+            },
+            set: { date in
+                let c = Calendar.current.dateComponents([.hour, .minute], from: date)
+                settings[keyPath: kp] = String(format: "%02d:%02d", c.hour ?? 0, c.minute ?? 0)
+            }
+        )
+    }
+}
+
+struct DeliverySettingsView: View {
+    @Binding var settings: PagerSettings
+
+    var body: some View {
+        Form {
+            Section {
+                ForEach(Severity.allCases) { sev in
+                    Picker(selection: Binding(
+                        get: { settings.routing[sev.rawValue] ?? .active },
+                        set: { settings.routing[sev.rawValue] = $0 }
+                    )) {
+                        ForEach(InterruptionLevel.allCases) { Text($0.label).tag($0) }
+                    } label: {
+                        Label(sev.label, systemImage: sev.icon).foregroundStyle(sev.color)
+                    }
+                }
+            } header: {
+                Text("How each severity arrives")
+            } footer: {
+                Text("Without the critical alerts entitlement, critical pages are sent as time-sensitive.")
+            }
+            Section {
+                Toggle("Critical alerts entitlement granted", isOn: $settings.criticalAlertsEnabled)
+                if settings.criticalAlertsEnabled {
+                    VStack(alignment: .leading) {
+                        Text("Critical volume: \(Int(settings.criticalVolume * 100))%")
+                        Slider(value: $settings.criticalVolume, in: 0...1, step: 0.1)
+                    }
+                }
+            } footer: {
+                Text("Critical alerts play sound even when muted or in Do Not Disturb. Only turn this on if the app build you use has Apple's entitlement.")
+            }
+            Section {
+                Toggle("Notify when resolved", isOn: $settings.notifyOnResolve)
+                Stepper("At most \(settings.maxPushesPerMinute) pushes/min", value: $settings.maxPushesPerMinute, in: 1...300, step: 5)
+            } footer: {
+                Text("The push limit protects you from alert storms; held-back pages are retried.")
+            }
+        }
+        .navigationTitle("Delivery")
+        .navigationBarTitleDisplayMode(.inline)
     }
 }
 

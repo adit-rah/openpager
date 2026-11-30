@@ -13,6 +13,7 @@ struct APIClient {
 
     // MARK: Core
 
+    private static let decoder = JSONDecoder()
     private struct ErrorBody: Decodable { let error: String }
     private struct Empty: Encodable {}
 
@@ -44,7 +45,7 @@ struct APIClient {
             throw APIError(status: status, message: msg)
         }
         do {
-            return try JSONDecoder().decode(T.self, from: data)
+            return try Self.decoder.decode(T.self, from: data)
         } catch {
             throw APIError(status: status, message: "Unexpected response from server: \(error)")
         }

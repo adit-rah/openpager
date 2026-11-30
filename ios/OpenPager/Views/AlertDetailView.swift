@@ -5,76 +5,46 @@ struct AlertDetailView: View {
 
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var push: PushManager
-    @State private var alert: PagerAlert?
+    @Environment(PagerStore.self) private var store
+    @State private var fetched: PagerAlert?
     @State private var events: [AlertEvent] = []
-    @State private var error: String?
+    @State private var loadError: String?
+    @State private var actionError: String?
     @State private var working = false
     @State private var showNote = false
     @State private var note = ""
+    @State private var showDetails = false
+
+    /// Prefer the store's copy (updated optimistically), fall back to what we fetched.
+    private var alert: PagerAlert? { store.alert(id: alertID) ?? fetched }
 
     var body: some View {
-        List {
-            if let error {
-                ErrorBanner(message: error).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
-            }
+        Group {
             if let alert {
-                header(alert)
-                actions(alert)
-                if !alert.links.isEmpty {
-                    Section("Links") {
-                        ForEach(alert.links, id: \.self) { link in
-                            if let url = URL(string: link.url) {
-                                Link(destination: url) { Label(link.label, systemImage: "arrow.up.right.square") }
-                            }
-                        }
-                    }
-                }
-                Section("Info") {
-                    LabeledContent("Source", value: alert.source)
-                    if let service = alert.service { LabeledContent("Service", value: service) }
-                    LabeledContent("Started", value: alert.createdAt.date.formatted(date: .abbreviated, time: .standard))
-                    if alert.occurrences > 1 {
-                        LabeledContent("Occurrences", value: "\(alert.occurrences) (last \(alert.lastOccurredAt.date.relative))")
-                    }
-                    LabeledContent("Pages sent", value: "\(alert.notifyCount)")
-                    if let ack = alert.acknowledgedAt { LabeledContent("Acknowledged", value: ack.date.relative) }
-                    if let snooze = alert.snoozedUntil, alert.isSnoozed {
-                        LabeledContent("Snoozed until", value: snooze.date.formatted(date: .omitted, time: .shortened))
-                    }
-                    if let res = alert.resolvedAt { LabeledContent("Resolved", value: res.date.relative) }
-                    LabeledContent("Dedup key") {
-                        Text(alert.dedupKey).font(.caption.monospaced()).lineLimit(1).truncationMode(.middle)
-                    }
-                    .contextMenu { Button("Copy") { copyToPasteboard(alert.dedupKey) } }
-                }
-                if !alert.details.isEmpty {
-                    Section("Details") {
-                        Text(JSONValue.object(alert.details).prettyPrinted)
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
-                    }
-                }
-                Section("Timeline") {
-                    ForEach(events.reversed()) { e in
-                        HStack(alignment: .top, spacing: 10) {
-                            Image(systemName: e.icon).foregroundStyle(.secondary).frame(width: 22)
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(e.message.isEmpty ? e.type.capitalized : e.message).font(.subheadline)
-                                Text("\(e.createdAt.date.formatted(date: .omitted, time: .standard)) · \(e.actor)")
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                    }
-                }
-            } else if error == nil {
-                ProgressView().frame(maxWidth: .infinity)
+                content(alert)
+            } else if let loadError {
+                ContentUnavailableView("Couldn't load alert", systemImage: "exclamationmark.triangle", description: Text(loadError))
+            } else {
+                ProgressView()
             }
         }
-        .navigationTitle("Alert")
+        .navigationTitle(alert?.service ?? "Alert")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await load() }
+        .toolbar {
+            if let alert {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        AlertActionsMenu(alert: alert, run: perform)
+                        Button { showNote = true } label: { Label("Add note", systemImage: "text.bubble") }
+                        Button { copyToPasteboard(alert.dedupKey) } label: { Label("Copy dedup key", systemImage: "number") }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+        }
         .task { await load() }
+        .refreshable { await load() }
         .onChange(of: push.refreshTick) { _, _ in Task { await load() } }
         .alert("Add note", isPresented: $showNote) {
             TextField("What's happening?", text: $note)
@@ -82,95 +52,214 @@ struct AlertDetailView: View {
             Button("Add") {
                 let message = note
                 note = ""
-                perform { try await $0.addNote(alertID, message: message) }
+                perform {
+                    guard let api = model.api else { return }
+                    try await api.addNote(alertID, message: message)
+                }
             }
         }
     }
 
-    @ViewBuilder
-    private func header(_ alert: PagerAlert) -> some View {
-        Section {
-            VStack(alignment: .leading, spacing: 10) {
-                HStack {
-                    SeverityBadge(severity: alert.severity)
-                    StatusBadge(status: alert.status, snoozed: alert.isSnoozed)
-                    if alert.silenced {
-                        Label("Silenced", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Text(alert.title).font(.title2.bold())
-                if !alert.body.isEmpty {
-                    Text(alert.body).font(.body).textSelection(.enabled)
-                }
+    private func content(_ alert: PagerAlert) -> some View {
+        List {
+            if let message = actionError {
+                ErrorBanner(message: message).listRowBackground(Color.clear).listRowInsets(EdgeInsets())
             }
-            .padding(.vertical, 4)
-        }
-    }
+            Section { header(alert) }
 
-    @ViewBuilder
-    private func actions(_ alert: PagerAlert) -> some View {
-        Section {
-            if alert.status == .triggered {
-                Button {
-                    perform { try await $0.acknowledge(alertID) }
-                } label: {
-                    Label("Acknowledge", systemImage: "hand.raised.fill").font(.headline)
-                }
-                .tint(.orange)
-            }
-            if alert.status == .acknowledged {
-                Button { perform { try await $0.unacknowledge(alertID) } } label: {
-                    Label("Un-acknowledge (resume paging)", systemImage: "arrow.uturn.backward")
-                }
-            }
-            if alert.status != .resolved {
-                Menu {
-                    ForEach([15, 30, 60, 120, 240, 480], id: \.self) { m in
-                        Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") {
-                            perform { try await $0.snooze(alertID, minutes: m) }
+            if !alert.links.isEmpty {
+                Section {
+                    ForEach(alert.links, id: \.self) { link in
+                        if let url = URL(string: link.url) {
+                            Link(destination: url) {
+                                Label(link.label, systemImage: "arrow.up.right.square")
+                            }
                         }
                     }
-                } label: {
-                    Label("Snooze…", systemImage: "moon.zzz.fill")
                 }
-                Button {
-                    perform { try await $0.resolve(alertID) }
-                } label: {
-                    Label("Resolve", systemImage: "checkmark.circle.fill")
+            }
+
+            Section {
+                info("Source", alert.source)
+                if let service = alert.service { info("Service", service) }
+                info("Started", alert.createdAt.date.formatted(date: .abbreviated, time: .shortened))
+                if alert.occurrences > 1 {
+                    info("Occurrences", "\(alert.occurrences) · last \(alert.lastOccurredAt.date.relative)")
                 }
+                info("Pages sent", "\(alert.notifyCount)")
+                if let ack = alert.acknowledgedAt { info("Acknowledged", ack.date.relative) }
+                if let resolved = alert.resolvedAt { info("Resolved", resolved.date.relative) }
+                if !alert.details.isEmpty {
+                    DisclosureGroup("Details", isExpanded: $showDetails) {
+                        Text(JSONValue.object(alert.details).prettyPrinted)
+                            .font(.caption.monospaced())
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+            }
+
+            if !events.isEmpty {
+                Section("Timeline") {
+                    ForEach(Array(events.reversed().enumerated()), id: \.element.id) { index, e in
+                        TimelineRow(event: e, isLast: index == events.count - 1)
+                    }
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .listSectionSpacing(.compact)
+        .safeAreaInset(edge: .bottom) {
+            if alert.isOpen { actionBar(alert) }
+        }
+    }
+
+    // MARK: Header
+
+    private func header(_ alert: PagerAlert) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 8) {
+                SeverityBadge(severity: alert.severity)
+                StatusBadge(status: alert.status, snoozed: alert.isSnoozed)
+                if alert.silenced {
+                    Label("Silenced", systemImage: "speaker.slash.fill").font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+            }
+            Text(alert.title)
+                .font(.title2.bold())
+                .fixedSize(horizontal: false, vertical: true)
+            if !alert.body.isEmpty {
+                Text(alert.body).font(.body).foregroundStyle(.secondary).textSelection(.enabled)
+            }
+            HStack(spacing: 16) {
+                Label(alert.isOpen ? "Open \(Fmt.duration(alert.openDuration))" : "Lasted \(Fmt.duration(alert.openDuration))", systemImage: "clock")
+                if let snooze = alert.snoozedUntil, alert.isSnoozed {
+                    Label("Until \(snooze.date.formatted(date: .omitted, time: .shortened))", systemImage: "moon.zzz")
+                }
+            }
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+        }
+        .padding(.vertical, 6)
+    }
+
+    private func info(_ label: String, _ value: String) -> some View {
+        LabeledContent(label) { Text(value).multilineTextAlignment(.trailing) }
+    }
+
+    // MARK: Sticky actions
+
+    private func actionBar(_ alert: PagerAlert) -> some View {
+        HStack(spacing: 10) {
+            if alert.status == .triggered {
+                Button { perform { try await store.acknowledge(alert.id) } } label: {
+                    Label("Acknowledge", systemImage: "hand.raised.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
+                .tint(.orange)
+            } else {
+                Button { perform { try await store.resolve(alert.id) } } label: {
+                    Label("Resolve", systemImage: "checkmark.circle.fill").frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.borderedProminent)
                 .tint(.green)
             }
-            Button { showNote = true } label: { Label("Add note", systemImage: "text.bubble") }
+            Menu {
+                ForEach([30, 60, 120, 240, 480], id: \.self) { m in
+                    Button(m < 60 ? "\(m) minutes" : "\(m / 60) hour\(m == 60 ? "" : "s")") { perform { try await store.snooze(alert.id, minutes: m) } }
+                }
+            } label: {
+                Label("Snooze", systemImage: "moon.zzz.fill")
+            }
+            .buttonStyle(.bordered)
+            if alert.status == .triggered {
+                Button { perform { try await store.resolve(alert.id) } } label: {
+                    Image(systemName: "checkmark")
+                }
+                .buttonStyle(.bordered)
+                .tint(.green)
+                .accessibilityLabel("Resolve")
+            }
         }
+        .controlSize(.large)
         .disabled(working)
+        .padding(.horizontal)
+        .padding(.top, 10)
+        .padding(.bottom, 6)
+        .background(.bar)
     }
+
+    // MARK: Data
 
     private func load() async {
         guard let api = model.api else { return }
         do {
             let r = try await api.alert(alertID)
-            alert = r.alert
+            fetched = r.alert
             events = r.events
-            error = nil
+            store.upsert(r.alert)
+            loadError = nil
         } catch {
-            self.error = error.localizedDescription
+            loadError = error.localizedDescription
         }
     }
 
-    private func perform(_ op: @escaping (APIClient) async throws -> Void) {
-        guard let api = model.api else { return }
+    private func perform(_ op: @escaping () async throws -> Void) {
         working = true
+        Haptics.tap()
         Task {
             defer { working = false }
             do {
-                try await op(api)
-                UINotificationFeedbackGenerator().notificationOccurred(.success)
-                push.clearDelivered(alertID: alertID)
+                try await op()
+                actionError = nil
+                Haptics.success()
                 await load()
-                if let s = try? await api.summary() { push.setBadge(s.triggered) }
             } catch {
-                self.error = error.localizedDescription
+                actionError = error.localizedDescription
+                Haptics.warning()
             }
+        }
+    }
+}
+
+private struct TimelineRow: View {
+    let event: AlertEvent
+    let isLast: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Image(systemName: event.icon)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(color)
+                    .frame(width: 26, height: 26)
+                    .background(color.opacity(0.15), in: Circle())
+                if !isLast {
+                    Rectangle().fill(Color.secondary.opacity(0.25)).frame(width: 2).frame(maxHeight: .infinity)
+                }
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.message.isEmpty ? event.type.capitalized : event.message)
+                    .font(.subheadline)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("\(event.createdAt.date.formatted(date: .omitted, time: .shortened)) · \(event.actor)")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.bottom, isLast ? 0 : 6)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var color: Color {
+        switch event.type {
+        case "triggered", "unsnoozed": return .red
+        case "acknowledged", "snoozed": return .orange
+        case "resolved", "resolve_notified": return .green
+        case "notified", "repeated": return .blue
+        case "throttled", "silenced": return .gray
+        default: return .secondary
         }
     }
 }
