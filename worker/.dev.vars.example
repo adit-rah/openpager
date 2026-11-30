@@ -1,0 +1,7 @@
+# Copy to .dev.vars for `npm run dev` (gitignored).
+API_TOKEN=local-dev-token-change-me
+# APNs credentials are optional locally; without them pushes are skipped and logged on the alert timeline.
+# APNS_KEY_ID=
+# APNS_TEAM_ID=
+# APNS_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----"
+# CF_API_TOKEN=

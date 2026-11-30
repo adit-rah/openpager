@@ -1,0 +1,230 @@
+# OpenPager
+
+A self-hosted pager for one person (or a small team). It runs as a **Cloudflare Worker** and sends pages to a **native iOS app**.
+
+- Alerts come in from **Cloudflare Notifications**, your own code (one `fetch`), Grafana/Alertmanager, anything that speaks the **PagerDuty Events v2** format, and **built-in monitors** (HTTP checks, cron heartbeats, Cloudflare Worker/zone metrics, Analytics Engine SQL).
+- Pages arrive as loud, **time-sensitive** iOS notifications that break through Focus. **Critical alerts**, which also bypass the silent switch, are supported once Apple grants the entitlement.
+- **Acknowledge, snooze or resolve straight from the lock screen.** Un-acked pages repeat until you deal with them.
+
+```
+ Cloudflare Notifications ─┐
+ Your apps / scripts ──────┤  POST            ┌────────────────────────────┐   APNs   ┌──────────────┐
+ Grafana / Alertmanager ───┼────────────────▶ │  OpenPager Worker  (+ D1)  │ ───────▶ │  iOS app     │
+ PagerDuty-style senders ──┘                  │  dedup · escalation · cron │ ◀─────── │  ack/resolve │
+ Cron jobs ── heartbeat ping ───────────────▶ │  monitors · quiet hours    │   API    └──────────────┘
+                                              └────────────────────────────┘
+```
+
+> **Why a server and not an app that runs in the background?** iOS doesn't let apps run persistent background processes. Apple Push Notification service (APNs) is the only reliable way to wake a phone, so the Worker holds the logic and the app is a thin client.
+
+## Features
+
+| | |
+|---|---|
+| **Alert lifecycle** | triggered → acknowledged → resolved. Dedup keys group repeats into one incident and count occurrences. Each alert has a timeline of every page, ack and note. |
+| **Escalation** | Re-pages un-acked alerts every *N* minutes (default 5, up to 12 times, or forever). You choose which severities escalate. |
+| **Lock-screen actions** | Acknowledge · Snooze 30 min · Snooze 2 h · Resolve (Resolve needs Face ID). |
+| **Severity routing** | critical / high / warning / info each map to an iOS interruption level: critical, time-sensitive, normal or silent. |
+| **Quiet hours** | Below a chosen severity, alerts arrive silently overnight and don't re-page. |
+| **Maintenance windows** | Silence by service, source or title for a set period. |
+| **Auto-resolve** | Monitors and Cloudflare health checks resolve their own alerts when they recover. A quiet "✅ Resolved" notification replaces the page. |
+| **Storm protection** | Caps pushes per minute. Pages that were held back are retried later. |
+| **Monitors** | HTTP (status, keyword, latency), heartbeats (dead-man's switch for cron jobs), Cloudflare Worker error rate/CPU, zone 4xx/5xx rate, Analytics Engine SQL, custom GraphQL Analytics queries. |
+| **Integrations** | Cloudflare webhook (`cf-webhook-auth`), native JSON, Grafana/Alertmanager, PagerDuty Events v2. Each sender gets its own integration key, which you can revoke. |
+| **App** | Alerts list with search, swipe actions and badge count. Monitor management and settings live in the app, plus a "send test page" button. |
+
+## Setup
+
+You need: a Cloudflare account, Node 20+, an Apple Developer account, a Mac with Xcode 16+, and [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew install xcodegen`).
+
+### 1. Apple
+
+1. **Pick a bundle ID** such as `com.yourname.openpager`. Create an App ID for it at [developer.apple.com → Identifiers](https://developer.apple.com/account/resources/identifiers/list), and enable **Push Notifications** and **Time Sensitive Notifications**. Xcode's automatic signing can also do this.
+2. **Create an APNs key** at Keys → **+** → *Apple Push Notifications service (APNs)*. Download `AuthKey_XXXXXXXXXX.p8`, and note the **Key ID** and your **Team ID**. One key works for every app on your account.
+3. *(Optional)* Request the [Critical Alerts entitlement](https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/). See [Critical alerts](#critical-alerts).
+
+### 2. Worker
+
+```bash
+cd worker
+npm install
+npx wrangler login
+npm run setup
+```
+
+`npm run setup` does the following:
+
+- creates the D1 database
+- writes your settings to `wrangler.local.jsonc` (gitignored, so `git pull` stays clean)
+- applies migrations and deploys
+- sets these secrets:
+
+| Secret | What |
+|---|---|
+| `API_TOKEN` | Generated for you. The app uses it to sign in, and it's also the admin API token. |
+| `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_PRIVATE_KEY` | From step 1. |
+| `CF_API_TOKEN` | *Optional.* An API token with **Account Analytics: Read**, used only by `cf_*` metric monitors. |
+
+Later deploys are just `npm run deploy`.
+
+<details><summary>Manual setup instead of the script</summary>
+
+```bash
+cp wrangler.jsonc wrangler.local.jsonc
+npx wrangler d1 create openpager
+```
+
+Put the printed `database_id`, plus your `APNS_BUNDLE_ID`, into `wrangler.local.jsonc`. Then:
+
+```bash
+npx wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc
+npx wrangler deploy -c wrangler.local.jsonc
+```
+
+Set each secret with:
+
+```bash
+npx wrangler secret put API_TOKEN -c wrangler.local.jsonc
+```
+
+Repeat that for `APNS_KEY_ID`, `APNS_TEAM_ID` and `CF_API_TOKEN`. For the private key, pipe the file in:
+
+```bash
+npx wrangler secret put APNS_PRIVATE_KEY -c wrangler.local.jsonc < AuthKey_XXXXXXXXXX.p8
+```
+</details>
+
+### 3. iOS app
+
+```bash
+cd ios
+cp Config/Local.xcconfig.example Config/Local.xcconfig
+```
+
+Set `DEVELOPMENT_TEAM` and `PRODUCT_BUNDLE_IDENTIFIER` in `Config/Local.xcconfig`. Then generate and open the project:
+
+```bash
+xcodegen
+open OpenPager.xcodeproj
+```
+
+Run it on your iPhone (push doesn't work in the Simulator). Enter your Worker URL and the `API_TOKEN`, then allow notifications. Use **Settings → Send test page** to check it all works.
+
+- **Builds installed from Xcode** register as the APNs *sandbox* environment. **TestFlight and App Store builds** register as *production*. The app detects which one it is and tells the server.
+- **Make pages break through Focus:** iOS Settings → Focus → (each mode) → Apps → add OpenPager, or turn on *Time Sensitive Notifications*.
+- **For a long-lived install**, distribute through TestFlight to yourself. Free-provisioned debug builds expire after 7 days; paid-account debug builds last a year.
+
+### 4. Send Cloudflare alerts to it
+
+1. In the app, open **Settings → Integrations & keys → +**. Name the key "Cloudflare" and pick a default severity. Copy the key.
+2. In the Cloudflare dashboard, go to **Notifications → Destinations → Webhooks → Create**.
+   - **URL:** `https://<your-worker>/v1/integrations/cloudflare`
+   - **Secret:** the key you copied. Cloudflare sends it in the `cf-webhook-auth` header.
+3. Attach that webhook to any notification: health checks, Workers alerts, DDoS, origin errors, SSL, usage-based billing, and so on.
+
+To override severity or service for a single webhook, append `?severity=critical&service=api` to the URL.
+
+## Sending alerts from your own code
+
+```bash
+curl -X POST https://<your-worker>/v1/events \
+  -H "Authorization: Bearer opk_..." \
+  -H "Content-Type: application/json" \
+  -d '{
+    "dedup_key": "payments-db-down",
+    "title": "Payments DB unreachable",
+    "body": "Connection refused from api-worker",
+    "severity": "critical",
+    "service": "payments",
+    "links": [{ "label": "Dashboard", "url": "https://grafana.example.com/d/abc" }]
+  }'
+```
+
+To resolve it when things recover, send the same `dedup_key`:
+
+```bash
+curl -X POST https://<your-worker>/v1/events -H "Authorization: Bearer opk_..." \
+  -d '{"action": "resolve", "dedup_key": "payments-db-down"}'
+```
+
+From another Cloudflare Worker:
+
+```ts
+await fetch("https://<your-worker>/v1/events", {
+  method: "POST",
+  headers: { Authorization: `Bearer ${env.OPENPAGER_KEY}`, "Content-Type": "application/json" },
+  body: JSON.stringify({ title: "Queue backlog > 10k", severity: "high", service: "ingest", dedup_key: "ingest-backlog" }),
+});
+```
+
+**Heartbeats for cron jobs.** Create a *Heartbeat* monitor in the app. It gives you a URL:
+
+```bash
+# end of your nightly job
+curl -fsS -m 10 --retry 3 https://<your-worker>/v1/heartbeat/<token>
+# or report a failure explicitly
+curl -fsS -m 10 https://<your-worker>/v1/heartbeat/<token>/fail --data "exit code $?"
+```
+
+**Other senders:**
+
+| Sender | URL |
+|---|---|
+| Grafana / Alertmanager | `/v1/integrations/grafana?key=opk_...` |
+| PagerDuty Events v2 | `/v2/enqueue`, with the integration key as `routing_key` |
+
+Every endpoint and payload is documented in [docs/api.md](docs/api.md).
+
+## Monitors
+
+Monitors are created in the app, or with `POST /v1/monitors`. A cron runs every minute and checks whichever monitors are due.
+
+| Type | Pages when | Config |
+|---|---|---|
+| `http` | Status isn't in the expected set, a keyword is missing or present, it's slower than the latency limit, or it times out | `url`, `method`, `expected_status` (`2xx`, `200,301`, `200-399`), `keyword`, `keyword_absent`, `timeout_ms`, `max_latency_ms` |
+| `heartbeat` | No ping within interval + grace, or `/fail` is called | `grace_seconds` |
+| `cf_worker` | A Worker metric crosses the threshold: `errors`, `error_rate` (%), `requests`, `cpu_p99_ms` | `script_name`, `metric`, `comparator`, `threshold`, `window_minutes` |
+| `cf_zone_http` | Zone `5xx_rate`, `5xx_count`, `4xx_rate`, `4xx_count` or `requests` crosses the threshold | `zone_tag`, `metric`, … |
+| `cf_analytics_engine` | The SQL's `value` column crosses the threshold | `sql`, `comparator`, `threshold` |
+| `cf_graphql` | Any number from a GraphQL Analytics query crosses the threshold | `query`, `variables` (with `{{start}}`, `{{end}}` and `{{accountTag}}` substituted), `value_path` |
+
+`failure_threshold` (default 2) avoids paging on a single blip. Alerts auto-resolve after `recovery_threshold` successful checks.
+
+## Critical alerts
+
+Time-sensitive notifications break through Focus modes, but **not** the silent switch. Critical alerts play sound even when the phone is muted or in Do Not Disturb. They need an entitlement from Apple:
+
+1. [Request it here](https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/). Describe it as on-call alerting for production incidents.
+2. Once it's granted, enable it on your App ID. Uncomment the `critical-alerts` key in `ios/OpenPager/OpenPager.entitlements`.
+3. In the app, turn on **Settings → Delivery → Critical alerts entitlement granted**.
+
+Until then, `critical` alerts are delivered as time-sensitive. Escalation (repeat pages) is the backstop.
+
+## Development
+
+```bash
+cd worker
+npm test
+cp .dev.vars.example .dev.vars
+npm run db:migrate:local
+npm run dev
+```
+
+`npm test` runs the tests inside the real Workers runtime (Miniflare) with a local D1. `npm run dev` starts a local Worker; trigger the cron with `curl "localhost:8787/__scheduled?cron=*+*+*+*+*"`.
+
+Regenerate the app icon and pager sound with:
+
+```bash
+python3 scripts/generate_assets.py
+```
+
+## Notes and limits
+
+- **Free plan:** a Worker invocation can make 50 subrequests. Each cron run checks at most 40 monitors, and every push to every device counts as a subrequest. With a handful of monitors and one or two phones this is fine. Use Workers Paid for more.
+- **Cloudflare's webhook payload differs by alert type.** The adapter reads `name`, `text`, `alert_type`, `policy_id` and `data.*` defensively. A state of "Healthy", "Up" or "Resolved" in the payload resolves the matching open alert. If an alert type isn't mapped well, open an issue with an (anonymised) payload.
+- **Retention:** resolved alerts are deleted after 90 days.
+- **Security:** integration keys are stored as SHA-256 hashes. All admin calls need `API_TOKEN`. Heartbeat URLs contain a random 144-bit token.
+
+## License
+
+MIT

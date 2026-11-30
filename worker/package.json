@@ -1,0 +1,24 @@
+{
+  "name": "openpager-worker",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "wrangler dev --test-scheduled",
+    "deploy": "wrangler deploy -c wrangler.local.jsonc",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local",
+    "db:migrate:remote": "wrangler d1 migrations apply DB --remote -c wrangler.local.jsonc",
+    "tail": "wrangler tail -c wrangler.local.jsonc",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.169.1",
+    "@cloudflare/vitest-plugin": "^1.10.1"
+  },
+  "license": "MIT"
+}

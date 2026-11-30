@@ -1,0 +1,13 @@
+node_modules/
+.wrangler/
+.dev.vars
+worker/wrangler.local.jsonc
+*.p8
+.DS_Store
+
+# Xcode
+ios/OpenPager.xcodeproj/
+ios/Config/Local.xcconfig
+xcuserdata/
+DerivedData/
+*.xcuserstate

@@ -1,0 +1,7 @@
+// Copy to Local.xcconfig (gitignored) and fill in.
+
+// Your 10-character Apple Developer Team ID (developer.apple.com → Membership).
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Must be unique to you and must match APNS_BUNDLE_ID in worker/wrangler.jsonc.
+PRODUCT_BUNDLE_IDENTIFIER = com.yourname.openpager

@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Xcode rewrites this to "production" for TestFlight/App Store/Ad Hoc builds. -->
+	<key>aps-environment</key>
+	<string>development</string>
+	<!-- Lets pages break through Focus modes. No Apple approval needed. -->
+	<key>com.apple.developer.usernotifications.time-sensitive</key>
+	<true/>
+	<!--
+	  Critical Alerts (bypass silent switch + Do Not Disturb) need Apple's approval:
+	  https://developer.apple.com/contact/request/notifications-critical-alerts-entitlement/
+	  Once approved, enable the entitlement on your App ID, uncomment this, and turn on
+	  "Critical alerts entitlement granted" in the app's Settings tab.
+
+	<key>com.apple.developer.usernotifications.critical-alerts</key>
+	<true/>
+	-->
+</dict>
+</plist>

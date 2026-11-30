@@ -1,0 +1,36 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "openpager",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+
+  // Runs monitors, heartbeat checks, re-paging (escalation) and snooze expiry.
+  "triggers": { "crons": ["* * * * *"] },
+
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "openpager",
+      // Replace with the id printed by `npx wrangler d1 create openpager`.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+
+  "observability": { "enabled": true },
+
+  "vars": {
+    // Must match the iOS app's bundle identifier (PRODUCT_BUNDLE_IDENTIFIER in ios/project.yml).
+    "APNS_BUNDLE_ID": "com.example.openpager",
+    // Optional: Cloudflare account used by cf_* monitors (can also be set per monitor).
+    "CF_ACCOUNT_ID": ""
+  }
+
+  // Secrets (set with `npx wrangler secret put <NAME>`):
+  //   API_TOKEN          – long random string; the iOS app and admin API use it.
+  //   APNS_KEY_ID        – Key ID of your APNs auth key (.p8)
+  //   APNS_TEAM_ID       – Your Apple Developer Team ID
+  //   APNS_PRIVATE_KEY   – Contents of the .p8 file (including BEGIN/END lines)
+  //   CF_API_TOKEN       – (optional) Cloudflare API token with Analytics:Read, for cf_* monitors
+}

@@ -1,0 +1,7 @@
+// Shared build settings. Personal values (team, bundle id) live in Local.xcconfig, which is gitignored.
+// Copy Local.xcconfig.example to Local.xcconfig and fill it in.
+
+PRODUCT_BUNDLE_IDENTIFIER = com.example.openpager
+DEVELOPMENT_TEAM =
+
+#include? "Local.xcconfig"
