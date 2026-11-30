@@ -59,7 +59,7 @@ struct SettingsView: View {
                         .id("settings-bottom")
                 }
             }
-            .contentMargins(.bottom, 24, for: .scrollContent)
+            .contentMargins(.bottom, 48, for: .scrollContent)
             #if DEBUG
             .task(id: settings == nil) {
                 guard UserDefaults.standard.bool(forKey: "OPScrollToBottom"), settings != nil else { return }

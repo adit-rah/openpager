@@ -226,10 +226,11 @@ struct AlertDetailView: View {
     @ViewBuilder
     private func secondaryLabel(_ title: String, icon: String, stacked: Bool) -> some View {
         if stacked {
-            IconText(title, systemImage: icon, spacing: 6)
+            // Half-width at huge text sizes: words only, so they fit without truncating.
+            Text(title)
                 .font(.headline)
                 .lineLimit(1)
-                .minimumScaleFactor(0.6)
+                .minimumScaleFactor(0.5)
                 .frame(maxWidth: .infinity)
         } else {
             VStack(spacing: 2) {
