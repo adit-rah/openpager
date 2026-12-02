@@ -7,6 +7,121 @@ A self-hostable pager service. You deploy it on your own Cloudflare account, poi
 - **You deal with them from the lock screen:** acknowledge, snooze or resolve. Un-acked pages repeat until you do.
 - **Use the published app, or build your own from this repo.** Either way, alert content is **end-to-end encrypted** to your phone.
 
+## Quickstart
+
+**Using a coding agent?** Point it at [AGENTS.md](AGENTS.md). It covers deploying and wiring alerts into an app, with no interactive prompts. Or paste the [ready-made prompt](#prompt-for-a-coding-agent) below.
+
+### 1. Deploy the server (about 2 minutes, Cloudflare account only)
+
+```bash
+git clone https://github.com/adit-rah/openpager && cd openpager
+cp openpager.config.example.json openpager.config.json
+cd worker && npm ci && npx wrangler login && npm run setup
+```
+
+- **For CI or an agent,** set `CLOUDFLARE_API_TOKEN` instead of running `wrangler login`.
+- **The defaults need no edits:** push goes through the official app's relay, and no Apple account is required.
+- **Setup prints your server URL** (shown by `wrangler deploy`), an `API_TOKEN`, and an `openpager://connect…` link.
+- **Re-running setup is safe.** It never overwrites an existing token.
+
+### 2. Connect your iPhone
+
+Install the OpenPager app, then open the `openpager://connect…` link on your iPhone (AirDrop it, or paste it into Notes). Or type in the server URL and `API_TOKEN` yourself. Allow notifications, then go to **Settings → Send test page**.
+
+> The official app isn't on the App Store yet. Until it is, [build it yourself](#build-the-app-yourself-direct-mode).
+
+### 3. Send alerts from your app
+
+Create one integration key per app or service:
+
+```bash
+curl -s -X POST "$OPENPAGER_URL/v1/integration-keys" -H "Authorization: Bearer $API_TOKEN" \
+  -H "Content-Type: application/json" -d '{"name":"my-app","default_severity":"high"}'
+```
+
+The key is the `"secret"` field in the response (`opk_…`), and it's shown only once. Store it in the app as `OPENPAGER_KEY`, and the server URL as `OPENPAGER_URL`.
+
+Trigger an alert:
+
+```bash
+curl -X POST "$OPENPAGER_URL/v1/events" -H "Authorization: Bearer $OPENPAGER_KEY" -H "Content-Type: application/json" \
+  -d '{"title":"Payments API is down","severity":"critical","service":"payments","dedup_key":"payments-down"}'
+```
+
+Resolve it when things recover:
+
+```bash
+curl -X POST "$OPENPAGER_URL/v1/events" -H "Authorization: Bearer $OPENPAGER_KEY" -H "Content-Type: application/json" \
+  -d '{"action":"resolve","dedup_key":"payments-down"}'
+```
+
+### Integration contract
+
+Give this table to whoever, or whatever, is wiring up an app.
+
+| | |
+|---|---|
+| Endpoint | `POST $OPENPAGER_URL/v1/events` (JSON). The server answers `202`. |
+| Auth | `Authorization: Bearer $OPENPAGER_KEY`, one key per app. Revoke it in the app under Settings → Integrations. |
+| Trigger | `{"title", "severity", "service", "dedup_key", "body"?, "links"?: [{"label","url"}], "details"?: {}}` |
+| Resolve / ack | `{"action": "resolve" \| "acknowledge", "dedup_key": "…"}` |
+| `dedup_key` | One stable key per *problem*, e.g. `db-unreachable` or `queue-backlog:ingest`. While the alert is open, repeats only bump a counter; they don't page again. After it's resolved, the same key starts a new incident. |
+| Severity | `critical`: wake me now (outage, data loss). `high`: act soon. `warning`: look today. `info`: arrives silently. |
+| Failure handling | Fire and forget, with a ~5 s timeout. Never let a paging error break or slow the app. |
+| Cron jobs | Create a *Heartbeat* monitor in the app instead. Ping its URL when the job finishes, and you're paged if the pings stop. |
+
+TypeScript (Workers, Node 18+, Bun, Deno):
+
+```ts
+export async function page(alert: {
+  title: string; severity?: "critical" | "high" | "warning" | "info"; service?: string;
+  dedup_key?: string; body?: string; action?: "trigger" | "resolve";
+}) {
+  try {
+    await fetch(`${process.env.OPENPAGER_URL}/v1/events`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${process.env.OPENPAGER_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(alert),
+      signal: AbortSignal.timeout(5000),
+    });
+  } catch { /* paging must never break the app */ }
+}
+```
+
+In a Cloudflare Worker, read `env.OPENPAGER_URL` and `env.OPENPAGER_KEY` instead of `process.env`, and wrap the call in `ctx.waitUntil(page(...))`.
+
+Python (standard library only):
+
+```python
+import json, os, urllib.request
+
+def page(title, severity="high", service=None, dedup_key=None, body="", action="trigger"):
+    req = urllib.request.Request(
+        os.environ["OPENPAGER_URL"] + "/v1/events",
+        data=json.dumps({"action": action, "title": title, "severity": severity,
+                         "service": service, "dedup_key": dedup_key, "body": body}).encode(),
+        headers={"Authorization": "Bearer " + os.environ["OPENPAGER_KEY"], "Content-Type": "application/json"},
+    )
+    try:
+        urllib.request.urlopen(req, timeout=5)
+    except Exception:
+        pass  # paging must never break the app
+```
+
+### Prompt for a coding agent
+
+```text
+Add OpenPager paging to this project. Follow the "Integrate an app" section of
+https://github.com/adit-rah/openpager/blob/main/AGENTS.md.
+- Read OPENPAGER_URL and OPENPAGER_KEY from the environment/secrets; never hard-code them.
+- Page on: <describe the failures that should wake someone, e.g. "payment provider errors > 5% for 5 min">.
+- Use one stable dedup_key per failure type and send action "resolve" when it recovers.
+- Pick severity per the contract (critical = wake me now). Fire-and-forget with a 5 s timeout.
+- Add a test or a dry-run flag, and tell me how to trigger a test page.
+```
+
+Everything below is the full reference.
+
 ```
  Cloudflare Notifications ─┐                     YOUR infrastructure
  Your apps / scripts ──────┤  POST          ┌───────────────────────────────┐
@@ -97,7 +212,7 @@ Optional flags:
 - **`--rotate-api-token`** replaces the app's token.
 - **`--update-secrets`** re-uploads the APNs key.
 
-Later deploys are `npm run deploy`.
+For later deploys, re-run `npm run setup` after `git pull`. It also applies new database migrations, which `npm run deploy` doesn't.
 
 Then open the app, enter your Worker URL and the `API_TOKEN`, allow notifications, and use **Settings → Send test page**.
 
